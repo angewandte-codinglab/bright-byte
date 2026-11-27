@@ -1,0 +1,14 @@
+# Partition table with two OTA app slots + LittleFS (8MB flash). Used by PlatformIO and, because of the file name, automatically by the Arduino IDE.
+# Adds a second OTA app slot (ota_0/ota_1) so ArduinoOTA/Update.h can do
+# A/B firmware swaps, which the stock huge_app.csv table doesn't support
+# (single app slot, no otadata "next partition" to write into).
+#
+# App slots keep the same 0x330000 (~3.19MB) size huge_app.csv used for its
+# single slot, so existing firmware (~1MB) has the same headroom as before.
+# Name,     Type, SubType,  Offset,    Size,      Flags
+nvs,        data, nvs,      0x9000,    0x5000,
+otadata,    data, ota,      0xe000,    0x2000,
+app0,       app,  ota_0,    0x10000,   0x330000,
+app1,       app,  ota_1,    0x340000,  0x330000,
+spiffs,     data, spiffs,   0x670000,  0x180000,
+coredump,   data, coredump, 0x7F0000,  0x10000,

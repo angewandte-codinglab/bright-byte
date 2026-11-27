@@ -1,0 +1,109 @@
+/*
+ * Theme: Terminal
+ * Minimal terminal aesthetic, deliberately without the sci-fi cliches:
+ * no phosphor green, no glow, no scanlines. System monospace (loads
+ * instantly, works offline), near-black ground, hairline borders, square
+ * corners, lowercase text, and inversion instead of color as the only
+ * hover/active signal. Color is kept only where it carries meaning:
+ * amber = edited / unsaved / mistake, green / red / amber = status.
+ *
+ * Every "look" decision lives here as a token. style.css only uses tokens,
+ * so another theme is just another copy of this file with other values.
+ */
+
+:root {
+    /* typography */
+    --font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --font-size: 13px;
+    --font-size-h1: 15px;
+    --font-size-h2: 13px;
+    --font-size-small: 12px;
+    --font-size-tiny: 10px;
+    --text-transform: lowercase;
+    --letter-spacing: 0.03em;
+    --heading-weight: normal;
+
+    /* colors */
+    --bg-page: #0c0c0c;
+    --bg-container: #0c0c0c;
+    --bg-panel: #111111;
+    --bg-control: #161616;
+    --bg-control-hover: #262626;
+    --bg-control-active: #333333;
+    --bg-empty: #0c0c0c;
+    --bg-modal: #111111;
+    --text-modal: #d8d8d8;
+    --text-primary: #d8d8d8;
+    --text-secondary: #8f8f8f;
+    --text-muted: #565656;
+    --border: #2c2c2c;
+    --border-subtle: #202020;
+    --border-hover: #6f6f6f;
+    --accent: #d8d8d8;            /* primary action: inverted, not colored */
+    --accent-hover: #ffffff;
+    --accent-active: #bfbfbf;
+    --accent-contrast: #0c0c0c;
+    --accent-2: #8f8f8f;          /* secondary state (paused): gray, not red */
+    --accent-2-hover: #a8a8a8;
+    --io: #262626;                /* ordinary buttons: quiet */
+    --io-hover: #333333;
+    --io-contrast: #d8d8d8;
+    --active: #d8d8d8;            /* loaded / selected item: bright border, no glow */
+    --active-glow: none;
+    --warn: #b58900;              /* edited dot, unsaved note, mistakes: muted amber */
+    --warn-glow: none;
+    --ok: #2fbf71;                /* status only: connected, done */
+    --bad: #e5484d;               /* status only: failed, not connected */
+    --wait: #e0a030;              /* status only: busy, out of date */
+    --canvas-bg: #000000;         /* previews of the real output */
+
+    /* shape & motion */
+    --radius-lg: 0;
+    --radius-md: 0;
+    --radius-sm: 0;
+    --radius-xs: 0;
+    --border-w: 1px;
+    --border-w-strong: 1px;
+    --hover-lift: none;
+    --transition: background 0.06s linear, border-color 0.06s linear;
+
+    /* glyphs (text lives in CSS so a theme can change it) */
+    --char-collapsed: "+";
+    --char-expanded: "-";
+    --char-up: "^";
+    --char-down: "v";
+}
+
+/* bright variant: same tokens, light ground (set by the theme setting) */
+:root[data-theme='light'] {
+    --bg-page: #f4f4f2;
+    --bg-container: #f4f4f2;
+    --bg-panel: #ffffff;
+    --bg-control: #ececea;
+    --bg-control-hover: #dcdcda;
+    --bg-control-active: #cfcfcd;
+    --bg-empty: #f4f4f2;
+    --bg-modal: #ffffff;
+    --text-modal: #1a1a1a;
+    --text-primary: #1a1a1a;
+    --text-secondary: #555555;
+    --text-muted: #8a8a8a;
+    --border: #c4c4c2;
+    --border-subtle: #dcdcda;
+    --border-hover: #6f6f6f;
+    --accent: #1a1a1a;
+    --accent-hover: #000000;
+    --accent-active: #333333;
+    --accent-contrast: #f4f4f2;
+    --accent-2: #6f6f6f;
+    --accent-2-hover: #555555;
+    --io: #dcdcda;
+    --io-hover: #cfcfcd;
+    --io-contrast: #1a1a1a;
+    --active: #1a1a1a;
+    --warn: #b00020;
+    --ok: #1a8f50;
+    --bad: #c62828;
+    --wait: #a86b00;
+}

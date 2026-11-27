@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'><title>bright-byte</title>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<link rel="stylesheet" href="/style.css">
+<script>try {
+  const pref = localStorage.getItem('brightByteTheme') || 'ice';   // dark | light | auto | one of the themes in themes.css
+  if (['candy', 'sorbet', 'paper', 'ocean', 'sunset', 'phosphor', 'forest', 'earth', 'sand', 'ice', 'cyber', 'circuit', 'plasma', 'chrome'].includes(pref)) document.documentElement.dataset.theme = pref;
+  else if (pref === 'light' || (pref === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
+} catch (e) {}</script>
+</head><body>
+
+<div class='conn-note' id='connNote' role='status' hidden></div>
+<div class='container'>
+  <button type='button' class='btn-io settings-wheel' onclick="openSettings()" title='Settings' aria-label='Settings'>&#9881;&#xFE0E;</button>
+  <h1 id='deviceTitle'>bright-byte</h1>
+  <p class='subtitle' id='ip-display'>bright.local</p>
+
+  <!-- all modules: side by side where the screen allows (CSS columns, see extras.css) -->
+  <div class='panels'>
+
+  <!-- Pixel editor: draws pixel by pixel, the picture goes live to the panels (pixel_editor.js, pixel_image.ino) -->
+  <div class='control-group pixels-group wide-group' data-collapse='Pixels' id='pixelsApp' role='region'>
+    <h2>Pixels: <span id='pxFileName'>untitled</span> <span id='pxSaveNote' class='save-note' hidden></span> <span id='pxSleepNote' class='sleep-note' hidden title='The schedule has the panel off right now (see Schedule)'>in sleep mode!</span></h2>
+    <div class='px-toolbar'>
+      <button type='button' class='btn-io btn-sm' id='pxNew' title='A new, empty drawing (Ctrl + Z brings the old one back)'>New</button>
+      <select id='pxOpen' aria-label='Open a drawing saved on the board'></select>
+      <button type='button' class='btn-io btn-sm' id='pxSave' title='Save the drawing on the board (Ctrl + S)'>Save</button>
+      <button type='button' class='btn-io btn-sm' id='pxSaveAs' title='Save the drawing on the board under a new name'>Save as</button>
+      <button type='button' class='btn-io btn-sm' id='pxDelete' disabled>Delete</button>
+      <select id='pxDownload' aria-label='Download'>
+        <option value=''>Download...</option>
+        <option value='project'>Drawing with layers (.json)</option>
+        <option value='png1'>Picture, 1 pixel = 1 LED (.png)</option>
+        <option value='png10'>Picture, 10x bigger (.png)</option>
+        <option value='svg'>Picture as vector (.svg)</option>
+        <option value='svgLayers'>Drawing with layers as vector (.svg)</option>
+      </select>
+      <button type='button' class='btn-io btn-sm' id='pxOpenFile' title='Open a drawing (.json) or a picture (.png, .gif, .jpg): a picture becomes a new layer'>Open file</button>
+      <input type='file' id='pxFile' accept='.json,image/png,image/gif,image/jpeg,image/webp,image/bmp' hidden>
+    </div>
+    <p class='status-note' id='pxStatus'></p>
+    <p class='status-note px-panel-note' id='pxPanelNote' hidden><span id='pxPanelText'></span> <button type='button' class='btn-accent btn-sm' id='pxShow'>Show the drawing</button></p>
+
+    <div class='px-workspace'>
+      <!-- tools -->
+      <div class='px-tools' id='pxTools' role='toolbar' aria-label='Tools'></div>
+
+      <!-- the picture -->
+      <div class='px-stage-wrap'>
+        <div class='px-stage-bar'>
+          <button type='button' class='btn-io btn-sm' id='pxUndo' title='Undo (Ctrl + Z)'>Undo</button>
+          <button type='button' class='btn-io btn-sm' id='pxRedo' title='Redo (Ctrl + Shift + Z or Ctrl + Y)'>Redo</button>
+          <label class='px-check' title='Lines between the pixels, thicker between the panels'><input type='checkbox' id='pxGrid' checked> grid</label>
+          <label class='px-check' title='Draw on both halves: left and right'><input type='checkbox' id='pxMirrorX'> mirror |</label>
+          <label class='px-check' title='Draw on both halves: top and bottom'><input type='checkbox' id='pxMirrorY'> mirror -</label>
+          <select id='pxZoom' aria-label='Zoom' title='Size of the picture on the screen'>
+            <option value='fit'>fit</option>
+            <option value='4'>4x</option>
+            <option value='6'>6x</option>
+            <option value='8'>8x</option>
+            <option value='12'>12x</option>
+            <option value='16'>16x</option>
+          </select>
+          <span class='px-coords' id='pxCoords'></span>
+        </div>
+        <div class='px-stage' id='pxStage'>
+          <canvas id='pxCanvas' class='px-canvas'></canvas>
+        </div>
+      </div>
+
+      <!-- colors, tool options, layers -->
+      <div class='px-side'>
+        <div class='px-box'>
+          <div class='px-box-head'>Color</div>
+          <div class='px-colors'>
+            <div class='px-color-pair' title='Left click / pen draws with the front color, right click with the back color'>
+              <label class='px-swatch-big px-front' id='pxFrontSwatch' title='Front color (left click)'><input type='color' id='pxFront' value='#ffffff'></label>
+              <label class='px-swatch-big px-back' id='pxBackSwatch' title='Back color (right click)'><input type='color' id='pxBack' value='#000000'></label>
+            </div>
+            <div class='px-color-text'>
+              <input type='text' id='pxHex' maxlength='7' spellcheck='false' autocomplete='off' aria-label='Front color as #rrggbb'>
+              <button type='button' class='btn-io btn-sm' id='pxSwap' title='Swap front and back color (X)'>swap</button>
+            </div>
+          </div>
+          <div class='px-palette' id='pxPalette' aria-label='Colors'></div>
+          <div class='px-palette px-recent' id='pxRecent' aria-label='Recently used colors'></div>
+        </div>
+
+        <div class='px-box'>
+          <div class='px-box-head' id='pxToolName'>Pencil</div>
+          <div id='pxOptions'></div>
+        </div>
+
+        <div class='px-box'>
+          <div class='px-box-head'>Layers</div>
+          <div class='px-layers' id='pxLayers'></div>
+          <div class='px-layer-props'>
+            <div class='slider-container'><span class='slider-label'>Opacity</span>
+              <input type='range' id='pxOpacity' min='0' max='100' value='100'>
+              <span class='slider-value' id='pxOpacityValue'>100%</span></div>
+          </div>
+          <div class='px-layer-actions'>
+            <button type='button' class='btn-io btn-sm' id='pxLayerAdd' title='New empty layer above this one'>+ new</button>
+            <button type='button' class='btn-io btn-sm' id='pxLayerDup' title='Copy of this layer'>copy</button>
+            <button type='button' class='btn-io btn-sm' id='pxLayerMerge' title='Merge this layer into the one under it'>merge</button>
+            <button type='button' class='btn-io btn-sm' id='pxLayerLast' title='What was drawn on this layer in the last step and the seconds before it goes to a new layer of its own (Ctrl + Shift + J). On that layer Ctrl + Shift + Z takes away the oldest step.'>last &rarr; layer</button>
+            <button type='button' class='btn-io btn-sm' id='pxLayerClear' title='Make the layer (or the selection) empty'>clear</button>
+            <button type='button' class='btn-io btn-sm' id='pxLayerDelete' title='Delete the layer'>delete</button>
+          </div>
+          <div class='px-last-options'>
+            <label title='last &rarr; layer takes the last step and every step that ended this many seconds before it (0: only the last step)'>last &rarr; layer:
+              <input type='number' id='pxLastSeconds' min='0' max='600' step='1'> s</label>
+            <label title='Ctrl + Shift + Z on a "last" layer (when there is nothing to redo) takes away its oldest step'>oldest step (Ctrl + Shift + Z):
+              <select id='pxLastRemove'><option value='back'>back to its layer</option><option value='delete'>deleted</option></select></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class='help-details'>
+      <summary>Keys and tips</summary>
+      <pre class='help-note'>B pencil  A spray  L line  R rectangle  O ellipse  G fill
+M select / cut  V move  T rotate  S scale  K text  W distort  E eraser  I pick color
+[ and ] brush size   X swap colors
+1 - 9 select layer 1 - 9 (counted from the bottom), Shift + 1 - 9 show / hide it
+
+Ctrl + Z undo, Ctrl + Shift + Z / Ctrl + Y redo, Ctrl + S save
+Ctrl + A select all, Ctrl + D or Esc deselect, Delete clears the selection
+Ctrl + X cut, Ctrl + C copy, Ctrl + V paste (into the selected layer)
+Ctrl + Shift + V paste on a new layer
+Ctrl + Shift + J the last step and the seconds before it to a new layer;
+  on that layer Ctrl + Shift + Z takes away the oldest step (when there is nothing to redo)
+Arrow keys move the selection or the layer by one pixel (Move tool)
+Rotate tool: drag to turn, left / right arrow 1 degree (Shift: 15),
+Enter applies, Esc applies and deselects
+
+Right click draws with the back color. Alt + click picks a color.
+Shift: straight lines at 45 degrees, squares and circles.
+With a selection every brush only paints inside it.
+
+Black on the panels is an LED that is off: empty (see-through)
+pixels are black too. Brightness and dithering below change the
+drawing on the panels. The drawing stays in this
+browser by itself; Save keeps it on the board for every browser.</pre>
+    </details>
+  </div>
+
+  <!-- Pixels only: plays the steps of the drawing again, on the screen and the panels (pixel_editor.js) -->
+  <div class='control-group' data-collapse='Playback' id='pxPlayback'>
+    <h2>Playback</h2>
+    <div class='button-row px-play-buttons'>
+      <button type='button' class='btn-io btn-sm' id='pxPlayFirst' title='First step'>|&lt;</button>
+      <button type='button' class='btn-io btn-sm' id='pxPlayPrev' title='One step back'>&lt;</button>
+      <button type='button' class='btn-accent btn-sm' id='pxPlayToggle' title='Play / pause'>&#9654; Play</button>
+      <button type='button' class='btn-io btn-sm' id='pxPlayNext' title='One step on'>&gt;</button>
+      <button type='button' class='btn-io btn-sm' id='pxPlayLast' title='Last step'>&gt;|</button>
+      <button type='button' class='btn-io btn-sm' id='pxPlayStop' title='Stop: the drawing as it is again'>&#9632; Stop</button>
+    </div>
+    <div class='slider-container'><span class='slider-label'>Step</span>
+      <input type='range' id='pxPlayPos' min='0' max='0' value='0'>
+      <span class='slider-value' id='pxPlayPosValue'>-</span></div>
+    <div class='slider-container'><span class='slider-label' title='How many steps a second'>Speed</span>
+      <input type='range' id='pxPlaySpeed' min='1' max='30' value='4'>
+      <span class='slider-value' id='pxPlaySpeedValue'></span></div>
+    <div class='dropdown-container'><span class='slider-label'>Direction</span>
+      <select id='pxPlayDirection'>
+        <option value='forward'>Forward</option>
+        <option value='backward'>Backward</option>
+        <option value='pingpong'>Back and forth</option>
+      </select></div>
+    <div class='checkbox-container'><label class='checkbox-label' title='Show each step as long as it took to draw it (Speed 4 = as drawn, 8 = twice as fast); off: Speed = steps per second'><input type='checkbox' id='pxPlayRealtime' checked> As drawn (real time)</label></div>
+    <div class='checkbox-container'><label class='checkbox-label' title='Start again at the other end (back and forth: turn round) instead of stopping'><input type='checkbox' id='pxPlayLoop'> Loop</label></div>
+    <div class='slider-container'><span class='slider-label' title='How long a step stays visible after the next one, fading out (in 100 ms steps). 0 = off.'>Afterglow</span>
+      <input type='range' id='pxPlayGlow' min='0' max='50' value='0'>
+      <span class='slider-value' id='pxPlayGlowValue'></span></div>
+    <div class='px-play-info' id='pxPlayInfo'></div>
+    <p class='schedule-hint' id='pxPlayNote'>Plays the drawing again as it was made: every stroke, click and tool change, with the tool, color and settings shown while it plays (the pen is the white square). Saved with the drawing, so it plays after a reload too; drawings saved before 2026-11-25 play their steps without strokes. Drawing, a key or Stop ends it.</p>
+  </div>
+
+  <!-- Image, Dithering: built by app.js from SECTIONS (display: contents: every module is a column item) -->
+  <div id='controls' class='contents'></div>
+
+  <!-- Panels (rarely touched): built by app.js -->
+  <div id='setupControls' class='contents'></div>
+
+  <!-- Schedule: on/off periods, built by app.js (see schedule.ino) -->
+  <div class='control-group' id='scheduleGroup'>
+    <h2><label class='section-enable' title='Enable the schedule'><input type='checkbox' id='scheduleEnabled' onchange='sendSchedule({ enabled: this.checked ? 1 : 0 })'></label>Schedule</h2>
+    <div class='schedule-windows' id='scheduleWindows'></div>
+    <button type='button' class='btn-io btn-sm schedule-add' id='scheduleAdd' onclick='addSchedulePeriod()'>+ Add period</button>
+
+    <div class='checkbox-container'>
+      <label class='checkbox-label'>
+        <input type='checkbox' id='offPixel' onchange='sendSchedule({ offPixel: this.checked ? 1 : 0 })'>
+        Show pulsing pixel while off
+      </label>
+    </div>
+    <div class='dropdown-container'>
+      <span class='slider-label'>Pixel position</span>
+      <select id='offPixelCorner' onchange='sendSchedule({ offPixelCorner: Number(this.value) })'>
+        <option value='0'>Top left</option>
+        <option value='1'>Top right</option>
+        <option value='2'>Bottom left</option>
+        <option value='3'>Bottom right</option>
+      </select>
+    </div>
+    <p class='schedule-hint'>The panel is on while any of the periods above is active. While off the panel is dark, the CPU slows down and WiFi saves power: the page still works, it just answers a little slower. The pulsing pixel shows one slow 4 second pulse every 26 seconds.</p>
+
+    <div class='dropdown-container'>
+      <span class='slider-label' title='How the internet time becomes local time. Daylight saving is handled automatically.'>Timezone</span>
+      <select id='timezone' onchange='sendSchedule({ timezone: this.value })'>
+        <option value='CET-1CEST,M3.5.0,M10.5.0/3'>Central Europe - Vienna, Berlin, Paris</option>
+        <option value='GMT0BST,M3.5.0/1,M10.5.0'>United Kingdom - London, Dublin</option>
+        <option value='WET0WEST,M3.5.0/1,M10.5.0'>Western Europe - Lisbon</option>
+        <option value='EET-2EEST,M3.5.0/3,M10.5.0/4'>Eastern Europe - Athens, Helsinki</option>
+        <option value='MSK-3'>Moscow</option>
+        <option value='EST5EDT,M3.2.0,M11.1.0'>US Eastern - New York</option>
+        <option value='CST6CDT,M3.2.0,M11.1.0'>US Central - Chicago</option>
+        <option value='MST7MDT,M3.2.0,M11.1.0'>US Mountain - Denver</option>
+        <option value='MST7'>US Arizona - Phoenix (no DST)</option>
+        <option value='PST8PDT,M3.2.0,M11.1.0'>US Pacific - Los Angeles</option>
+        <option value='AST4ADT,M3.2.0,M11.1.0'>Atlantic - Halifax</option>
+        <option value='BRT3'>S&atilde;o Paulo, Buenos Aires</option>
+        <option value='JST-9'>Japan - Tokyo</option>
+        <option value='KST-9'>Korea - Seoul</option>
+        <option value='CST-8'>China - Beijing, Shanghai, Hong Kong</option>
+        <option value='SGT-8'>Singapore, Perth</option>
+        <option value='IST-5:30'>India - Kolkata, Mumbai</option>
+        <option value='GST-4'>Dubai</option>
+        <option value='AEST-10AEDT,M10.1.0,M4.1.0/3'>Australia Eastern - Sydney, Melbourne</option>
+        <option value='AEST-10'>Australia - Brisbane (no DST)</option>
+        <option value='NZST-12NZDT,M9.5.0,M4.1.0/3'>New Zealand - Auckland</option>
+        <option value='SAST-2'>South Africa - Johannesburg</option>
+        <option value='UTC0'>UTC (no offset)</option>
+      </select>
+    </div>
+    <div class='button-row'>
+      <button type='button' class='btn-io btn-sm' onclick='detectTimezone()'>Use browser timezone</button>
+      <span class='schedule-hint' id='detectTimezoneResult'></span>
+    </div>
+    <p class='schedule-hint'>Needs WiFi with internet access for the time. Until the clock is set the schedule does nothing and the panel stays on.</p>
+    <p class='schedule-status' id='scheduleStatus'></p>
+  </div>
+
+  <!-- the modules above are moved into these columns by app.js (layoutModules):
+       drag a module by its heading to another place or column -->
+  <div class='module-columns' id='moduleColumns'></div>
+
+  </div>
+
+  <div class='page-actions'>
+    <button type='button' class='btn-io' onclick='fetchState(true)' title='Read every value from the board again (the page does that by itself every few seconds)'>Sync with device</button>
+    <button type='button' class='btn-io' onclick='rebootFromButton()' title='Restart the board; unsaved settings are saved first'>Reboot</button>
+  </div>
+  <p class='reboot-note' id='rebootButtonNote'></p>
+</div>
+
+<!-- Settings modal -->
+<div id='settingsModal' class='modal'>
+  <div class='modal-content settings-form'>
+    <span class='close' onclick="closeModal('settingsModal')">&times;</span>
+    <h3>Settings</h3>
+    <label>Theme
+      <select id='themeSelect' onchange='setTheme(this.value)'>
+        <option value='dark'>Dark</option>
+        <option value='light'>Bright</option>
+        <option value='auto'>Auto (like the system)</option>
+        <option value='candy' title='Dark violet with pink and sky blue'>Candy</option>
+        <option value='sorbet' title='Bright pink with magenta and blue'>Sorbet</option>
+        <option value='paper' title='Bright warm paper with ink and raspberry'>Paper</option>
+        <option value='ocean' title='Dark navy with cyan and peach'>Ocean</option>
+        <option value='sunset' title='Dark plum with coral and orange'>Sunset</option>
+        <option value='phosphor' title='Old green-screen terminal'>Phosphor</option>
+        <option value='forest' title='Dark moss with fern green and chanterelle'>Forest</option>
+        <option value='earth' title='Dark soil with ochre and olive'>Earth</option>
+        <option value='sand' title='Bright warm sand with terracotta and sage'>Sand</option>
+        <option value='ice' title='Bright frost with glacier blue and aurora violet'>Ice</option>
+        <option value='cyber' title='Near-black with neon cyan and magenta'>Cyber</option>
+        <option value='circuit' title='Circuit board green with copper traces'>Circuit</option>
+        <option value='plasma' title='Deep indigo with electric violet and lime'>Plasma</option>
+        <option value='chrome' title='Bright brushed metal with signal blue and orange'>Chrome</option>
+      </select>
+    </label>
+    <p class='settings-note'>Theme: only in this browser.</p>
+    <div class='slider-container'><span class='slider-label'>Brightness</span>
+      <input type='range' id='uiBrightness' min='50' max='150' value='100' oninput="setThemeLook('uiBrightness', this.value)" title='Brightness of the theme colors'>
+      <span class='slider-value' id='uiBrightnessValue'>100%</span></div>
+    <div class='slider-container'><span class='slider-label'>Contrast</span>
+      <input type='range' id='uiContrast' min='50' max='150' value='100' oninput="setThemeLook('uiContrast', this.value)" title='Contrast of the theme colors'>
+      <span class='slider-value' id='uiContrastValue'>100%</span></div>
+    <div class='slider-container'><span class='slider-label'>Saturation</span>
+      <input type='range' id='uiSaturation' min='0' max='200' value='100' oninput="setThemeLook('uiSaturation', this.value)" title='Saturation of the theme colors (0 = gray)'>
+      <span class='slider-value' id='uiSaturationValue'>100%</span></div>
+    <button type='button' onclick='resetThemeLook()' class='btn-io btn-sm'>Reset look</button>
+    <p class='settings-note'>Brightness, contrast, saturation: saved on the board 5 s after the last change, for every browser.</p>
+    <button type='button' onclick='resetModuleLayout()' class='btn-io btn-block'>Reset module order</button>
+    <p class='settings-note'>Drag a module by its heading to move it. The order is kept in this browser, one for each column count.</p>
+    <hr>
+    <label>Name <input type='text' id='deviceName' maxlength='24' spellcheck='false' autocomplete='off'></label>
+    <p class='settings-note' id='deviceHost'>Also the network name of the board: name.local</p>
+    <label>Boot font <select id='deviceBootFont'>
+      <option value='default'>default 5x7</option>
+      <option value='tomthumb'>tom thumb 3x5</option>
+      <option value='silkscreen'>silkscreen</option>
+      <option value='bitcount'>bitcount</option>
+      <option value='fixed6x13'>fixed 6x13</option>
+      <option value='fixed6x13b'>fixed 6x13 bold</option>
+      <option value='pressstart'>press start 8x8</option>
+      <option value='ibmcga'>ibm cga 8x8</option>
+    </select></label>
+    <p class='settings-note'>The board's name on the panels while it starts. Too wide for the panel: two lines (bright / 3479). A choice shows it on the panels for 3 s.</p>
+    <label class='settings-check'>Own WiFi when no known network is found
+      <input type='checkbox' id='deviceHotspot'>
+    </label>
+    <p class='settings-note'>Off: when the known WiFi is gone, the board has no network of its own and can only be reached once that WiFi is back (it keeps looking), or over USB. Keep this on in class.</p>
+    <label class='settings-check'>Web page login
+      <input type='checkbox' id='deviceWebLogin'>
+    </label>
+    <p class='settings-note' id='deviceWebLoginNote'>On: the page asks for the board id as user and creativecoding + id (creativecoding3479) as password (the same as its own WiFi).</p>
+    <label>User <input type='text' id='deviceUser' maxlength='24' spellcheck='false' autocapitalize='off' autocomplete='off'></label>
+    <label>Password <input type='password' id='devicePassword' maxlength='40' autocomplete='new-password' placeholder='keep'></label>
+    <p class='settings-note'>Shown: the login the page asks for. Board id and creativecoding + id are the default (used only when Web page login is on). Another user and password: always asked, by the page, the API and updates over WiFi. Empty user: the default again.</p>
+    <p class='form-error' id='settingsError'></p>
+    <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
+  </div>
+</div>
+
+
+
+
+<!-- Pixels: PNG download modal -->
+<div id='pxPngModal' class='modal'>
+  <div class='modal-content'>
+    <span class='close' onclick="closeModal('pxPngModal')">&times;</span>
+    <h3>Download picture (.png)</h3>
+    <label style='display: block; margin: 5px 0 10px 0;' title='The LEDs that are off become transparent instead of black'><input type='checkbox' id='pxPngClear' checked> Black pixels see-through</label>
+    <label style='display: block; margin: 5px 0;'>Opacity of all colors: <span id='pxPngAlphaValue'>100</span> %</label>
+    <input type='range' id='pxPngAlpha' min='0' max='100' value='100' style='width: 100%; margin: 0 0 10px 0;'>
+    <button type='button' id='pxPngGo' class='btn-io btn-block'>Download</button>
+  </div>
+</div>
+
+
+
+<script src="/app.js"></script>
+</body></html>

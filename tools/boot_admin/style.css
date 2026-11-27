@@ -1,0 +1,191 @@
+/*
+ * Structural stylesheet: layout and component skeletons only.
+ * Every look decision (font, colors, radii, glyphs, motion) is a token from
+ * theme.css. Do not put raw colors here; add a token to theme.css instead.
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    font-family: var(--font-family);
+    font-size: var(--font-size);
+    letter-spacing: var(--letter-spacing);
+    margin: 20px;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    text-transform: var(--text-transform);
+}
+
+button, select, input, textarea { font-family: inherit; letter-spacing: inherit; text-transform: inherit; }
+
+/* selected text: inversion, like every other highlight */
+::selection { background: var(--accent); color: var(--accent-contrast); }
+
+/* ---------------- page frame ---------------- */
+
+.container {
+    position: relative;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--bg-container);
+    border: var(--border-w) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+}
+
+h1 {
+    text-align: center;
+    font-size: var(--font-size-h1);
+    font-weight: var(--heading-weight);
+}
+
+.subtitle { text-align: center; color: var(--text-muted); margin-top: -6px; }
+
+h2 {
+    font-size: var(--font-size-h2);
+    font-weight: var(--heading-weight);
+    border-bottom: var(--border-w-strong) solid var(--border);
+    padding-bottom: 10px;
+}
+
+h3 { font-size: var(--font-size-h2); font-weight: var(--heading-weight); }
+
+/* gear button, top right of the container */
+.settings-wheel { position: absolute; top: 12px; right: 12px; padding: 4px 9px; font-size: 18px; line-height: 1; }
+
+/* ---------------- modules ---------------- */
+
+.control-group {
+    margin: 15px 0;
+    padding: 15px;
+    background: var(--bg-panel);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+/* Modules snap together: as many columns of at least 340 px as fit (one on a
+   phone), each module directly under the one above it, no whitespace below a
+   short module. CSS columns, not a grid: in a grid every row is as tall as its
+   tallest module and short ones leave holes. Trade-off: when a module grows
+   (a showWhen row appears) the ones below it move down, and a module far down a
+   column can hop to the next column - accepted, the tight layout is worth it.
+   Reading order is down each column, so put the most used modules first. */
+.panels {
+    column-width: 340px;
+    column-gap: 15px;
+    margin: 15px 0;
+}
+.panels > .control-group, .panels > .contents > .control-group {
+    display: block;           /* not inline-block: no baseline gap below */
+    break-inside: avoid;
+    margin: 0 0 15px;
+    min-width: 0;
+}
+.contents { display: contents; }   /* a wrapper whose children are column items */
+/* a wide module spans all columns */
+.panels > .wide-group, .panels > .contents > .wide-group { column-span: all; }
+
+/* on/off checkbox in a module heading */
+.module-enable { display: inline-flex; align-items: center; margin-right: 8px; cursor: pointer; vertical-align: middle; }
+.module-enable input { margin: 0; width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+
+/* rows hidden by showWhen */
+.control-group [hidden] { display: none !important; }
+
+/* ---------------- control rows ---------------- */
+
+.slider-container, .dropdown-container { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.slider-label { min-width: 80px; color: var(--text-secondary); }
+.slider-value { min-width: 40px; text-align: right; color: var(--text-primary); white-space: nowrap; }
+input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
+
+select, input[type='text'], input[type='password'], input[type='number'], input[type='time'] {
+    padding: 6px 12px;
+    background: var(--bg-control);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+    font-size: var(--font-size-small);
+}
+select { flex: 1; min-width: 0; text-overflow: ellipsis; }   /* long options must not widen the page on phones */
+select:focus, input:focus { outline: none; border-color: var(--border-hover); }
+
+.checkbox-container { margin: 10px 0; }
+.checkbox-label { display: flex; align-items: center; cursor: pointer; color: var(--text-secondary); }
+.checkbox-label input { margin-right: 8px; width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* ---------------- buttons ---------------- */
+
+:where(button) {
+    background: var(--io);
+    color: var(--io-contrast);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+:where(button):hover { background: var(--io-hover); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+button.btn-accent { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+button.btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.btn-accent:active { background: var(--accent-active); }
+button.btn-io { background: var(--io); color: var(--io-contrast); border-color: var(--io); }
+button.btn-io:hover { background: var(--io-hover); border-color: var(--io-hover); }
+button.btn-block { display: block; width: 100%; margin: 5px 0; padding: 10px 20px; }
+button.btn-lg { padding: 15px 30px; margin-top: 10px; }
+button.btn-sm { padding: 8px 16px; font-size: var(--font-size-small); }
+button.btn-flex { flex: 1; padding: 12px; }
+button.paused { background: var(--accent-2); border-color: var(--accent-2); color: var(--accent-contrast); }
+
+.toolbar, .button-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.toolbar select { flex: 1; min-width: 120px; }
+
+/* segmented choice: one of a few values as buttons */
+.segmented { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.segmented button.active { border-color: var(--active); box-shadow: var(--active-glow); color: var(--active); }
+
+/* ---------------- text: hints, notes, status ---------------- */
+
+.hint { color: var(--text-muted); font-size: var(--font-size-small); text-transform: none; margin: 8px 0 0 0; }
+.status-line { color: var(--text-secondary); font-size: var(--font-size-small); margin: 0 0 8px 0; }
+.note-warn { color: var(--warn); font-size: var(--font-size-small); text-transform: none; margin: 10px 0 0 0; }
+.note-warn:empty { display: none; }
+.error-text { color: var(--warn); font-size: var(--font-size-small); text-transform: none; margin: 8px 0 0 0; white-space: pre-wrap; }
+.error-text:empty { display: none; }
+.dirty { color: var(--warn); }
+
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.wait { color: var(--wait); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); margin-right: 6px; }
+.dot.on { background: var(--ok); }
+.muted { color: var(--text-muted); font-size: 0.85em; }
+
+/* ---------------- status table ---------------- */
+
+.status-table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin: 8px 0; }
+.status-table th { text-align: left; font-weight: 600; opacity: 0.7; padding: 2px 6px 2px 0; }
+.status-table td { padding: 3px 6px 3px 0; vertical-align: top; }
+
+/* ---------------- modals ---------------- */
+
+.modal { display: none; position: fixed; inset: 0; z-index: 1000; overflow: auto; background: rgba(0, 0, 0, 0.5); }
+.modal.open { display: block; }
+.modal-content {
+    width: min(340px, calc(100vw - 32px));
+    margin: 10vh auto;
+    padding: 20px;
+    background: var(--bg-modal);
+    color: var(--text-modal);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-lg);
+}
+.close { float: right; font-size: 28px; line-height: 1; color: var(--text-muted); cursor: pointer; }
+.close:hover { color: var(--text-modal); }
+.form label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; text-transform: none; }
+.form label > input:not([type='checkbox']):not([type='radio']), .form label > select { flex: 0 0 55%; width: 55%; min-width: 0; }
+.form hr { border: none; border-top: var(--border-w) solid var(--border-subtle); margin: 12px 0; }
+.modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.modal-actions button { flex: 1; }

@@ -1,0 +1,40 @@
+/* Boot admin: what style.css (the starter) does not have. Tokens only. */
+
+/* collapsible modules (same as the board's page) */
+.collapsible-header { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.collapse-indicator { display: inline-block; width: 1em; margin-right: 6px; font-family: var(--font-family); }
+.collapse-indicator::before { content: var(--char-expanded); }
+.control-group.collapsed .collapse-indicator::before { content: var(--char-collapsed); }
+.control-group.collapsed > *:not(h2) { display: none; }
+
+/* a value that differs from boot_defaults.h */
+.slider-label.edited, .checkbox-label.edited { color: var(--warn); }
+.slider-label.edited::after { content: ' *'; }
+
+.toolbar button.active { border-color: var(--active); color: var(--active); background: var(--bg-control-active); }
+
+/* the outro timeline: one bar, a segment per phase */
+.timeline { display: flex; height: 18px; margin: 10px 0 2px; border: var(--border-w) solid var(--border); background: var(--bg-control); overflow: hidden; }
+.timeline > div { min-width: 0; overflow: hidden; white-space: nowrap; font-size: var(--font-size-tiny); line-height: 16px; padding: 0 3px; color: var(--text-secondary); border-right: var(--border-w) solid var(--border); }
+.timeline > div:nth-child(odd) { background: var(--bg-control-hover); }
+.timeline > div:last-child { border-right: none; }
+.timeline-legend { color: var(--text-muted); font-size: var(--font-size-tiny); }
+
+/* the boot colors: one row each */
+.color-list { margin: 10px 0; }
+.boot-color { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.boot-color .color-preview { flex: 0 0 34px; height: 26px; }
+.boot-color input[type='text'] { flex: 1; min-width: 0; text-transform: none; }
+.boot-color .sample { flex: 1.2; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 6px; background: var(--canvas-bg); font-family: var(--font-mono); text-transform: none; }
+.boot-color .item-delete { position: static; font-size: 16px; padding: 0 4px; }
+.boot-color.mixed .sample span { display: inline; }
+.boot-color.is-board .sample { outline: var(--border-w) solid var(--active); }
+
+.inline-select { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.inline-select .slider-label { min-width: 80px; }
+
+.changed-list { color: var(--text-secondary); font-size: var(--font-size-small); text-transform: none; margin: 6px 0; word-break: break-word; }
+.changed-list:empty::before { content: 'all values as in boot_defaults.h'; color: var(--text-muted); }
+
+.control-group hr { border: none; border-top: var(--border-w) solid var(--border-subtle); margin: 14px 0 10px; }
+.boot-color .sample { cursor: pointer; }
