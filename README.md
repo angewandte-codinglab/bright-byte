@@ -11,7 +11,7 @@ on the panels live, over a WebSocket stream.
 
 **Hardware**
 * **Board:** Adafruit MatrixPortal ESP32-S3
-* **Panels:** 1 - 10 HUB75 LED panels, 64 x 32 pixels each, stacked vertically. So far tested only on common P4 HUB75 panels (64 x 32, 1/16 scan). It should work with most HUB75 panels of that size; other sizes or scan rates need changes in `hub75.ino`.
+* **Panels:** 1 - 10 HUB75 LED panels, 64 x 32 pixels each, though other resolutions should work too but need changes in `hub75.ino`. So far tested only on common P4 HUB75 panels (64 x 32, 1/16 scan).
 * **Power:**
   * **USB-C** to the MatrixPortal works, also from a **power bank**. USB cannot deliver full brightness in every case: a lot of the panels lit up bright (e.g. full white) draws more than USB gives, and the board can brown out (reset).
   * **5 V power supply, 4 - 6 A:** for full brightness without brown-outs.
