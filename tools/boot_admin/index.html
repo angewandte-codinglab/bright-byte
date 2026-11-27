@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html><head><meta charset='utf-8'><title>Boot admin</title>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<link rel='stylesheet' href='theme.css'>
+<link rel='stylesheet' href='themes.css'>
+<link rel='stylesheet' href='style.css'>
+<link rel='stylesheet' href='admin.css'>
+<!-- set the theme before the first paint, so a bright page never flashes dark -->
+<script>try {
+  const pref = localStorage.getItem('uiTheme');
+  if (['candy', 'sorbet', 'paper', 'ocean', 'sunset', 'phosphor'].includes(pref)) document.documentElement.dataset.theme = pref;
+  else if (pref === 'light' || (pref === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
+} catch (e) {}</script>
+</head><body>
+
+<div class='container'>
+  <button type='button' class='btn-io settings-wheel' onclick='openSettings()' title='Settings: theme and which board' aria-label='Settings'>&#9881;&#xFE0E;</button>
+  <h1>Boot admin</h1>
+  <p class='subtitle' id='boardLine'>-</p>
+
+  <div class='panels'>
+
+  <div class='control-group wide-group'>
+    <h2>Panels</h2>
+    <div class='toolbar' id='testButtons'>
+      <button type='button' class='btn-io btn-sm' data-mode='screen' onclick="showTest('screen')" title='The boot screen from its start (the intro plays), held on the panels until stop. Changes show at once.'>&#9654;&#xFE0E; boot screen</button>
+      <button type='button' class='btn-io btn-sm' data-mode='outro' onclick="showTest('outro')" title='The outro once: right away when the boot screen is already up, else the boot screen first (intro + wait). Then the panels go back to the drawing.'>outro once</button>
+      <button type='button' class='btn-io btn-sm' data-mode='loop' onclick="showTest('loop')" title='Boot screen, intro, wait, outro, 1 s black - again and again. Tune while it runs.'>&#8635;&#xFE0E; loop</button>
+      <button type='button' class='btn-io btn-sm' data-mode='colors' onclick="showTest('colors')" title='Every boot color as a line in the boot font, one under the other (the last line: mixed), at the boot brightness.'>colors</button>
+      <button type='button' class='btn-io btn-sm' data-mode='waiting' onclick="showTest('waiting')" title='The "waiting for pixels" screen that follows the outro (fade in, then pulsing), held until stop. Changes show at once.'>waiting</button>
+      <button type='button' class='btn-io btn-sm' onclick="showTest('off')" title='End the test: the panels go back to the drawing (or dark).'>&#9632; stop</button>
+      <button type='button' class='btn-io btn-sm' onclick='newStar()' title='Roll a new random star (rays, size, glitter, spin), like a new boot. Fixed values in Star stay fixed.'>new star</button>
+    </div>
+    <p class='status-line' id='status'></p>
+    <div class='inline-select'>
+      <span class='slider-label' title='The font of the board name, only for the test (the board keeps its own Settings > Boot font).'>Font</span>
+      <select id='testFont' onchange='testFontChanged()'></select>
+    </div>
+    <div class='slider-container'>
+      <span class='slider-label' title='Outro and loop: how long the boot screen stays after its intro before the outro starts. Only for the test.'>Wait</span>
+      <input type='range' id='waitMs' min='0' max='5000' step='100' value='1500' oninput='waitChanged()'>
+      <span class='slider-value' id='waitValue'>1.5 s</span>
+    </div>
+    <div class='timeline' id='timeline' title='One round of the loop, to scale'></div>
+    <p class='timeline-legend' id='timelineLegend'></p>
+    <p class='error-text' id='panelError'></p>
+  </div>
+
+  <div id='controls' class='contents'></div>
+
+  <div class='control-group'>
+    <h2>Boot colors</h2>
+    <div class='color-list' id='colorList'></div>
+    <div class='button-row'>
+      <button type='button' class='btn-io btn-sm' id='addColor' onclick='addColor()' title='One more boot color (up to 12). flash.py picks among all of them.'>+ color</button>
+      <button type='button' class='btn-io btn-sm' onclick="showTest('colors')" title='Show the list on the panels'>show on panels</button>
+    </div>
+    <div class='slider-container'>
+      <span class='slider-label' id='mixedLabel' title='Share of boards that get "mixed" (every pixel one of the colors) when flash.py gives out a new id.'>Mixed</span>
+      <input type='range' id='mixedPercent' min='0' max='100' oninput='mixedChanged()'>
+      <span class='slider-value' id='mixedValue'>20%</span>
+    </div>
+    <div class='segmented' id='colorsTextRow'>
+      <span class='slider-label' title='What the color lines on the panels say.'>Lines show</span>
+      <button type='button' class='btn-io btn-sm' data-value='0' onclick='setColorsText(0)'>color name</button>
+      <button type='button' class='btn-io btn-sm' data-value='1' onclick='setColorsText(1)'>board name</button>
+    </div>
+    <div class='button-row' id='pageRow'>
+      <button type='button' class='btn-io btn-sm' onclick='colorsPage(-1)' title='Earlier colors'>&lt;</button>
+      <span class='muted' id='pageText'></span>
+      <button type='button' class='btn-io btn-sm' onclick='colorsPage(1)' title='More colors (not all fit on the panels at once)'>&gt;</button>
+    </div>
+    <p class='error-text' id='colorError'></p>
+    <hr class='rule'>
+    <div class='inline-select'>
+      <span class='slider-label' title="This board's boot color. Choosing tries it on the panels right away; save keeps it on the board (it restarts, the tuned values are sent again when it is back).">This board</span>
+      <select id='boardColor' onchange='previewColor(this.value)' title='Choosing a color shows the boot screen in it on the panels at once (not saved). Save keeps it on the board (restart).'></select>
+      <button type='button' class='btn-io btn-sm' onclick='saveBoardColor()'>save</button>
+    </div>
+    <p class='hint'>Removing a color: boards that have it pick a new one at their next start.</p>
+  </div>
+
+  <div class='control-group'>
+    <h2>Defaults</h2>
+    <p class='hint'>The board forgets tuned values at a restart. Bake writes them into boot_defaults.h; the next flash (tools/flash.py) gives them to every board.</p>
+    <p class='changed-list' id='changedList'></p>
+    <button type='button' class='btn-accent btn-block' onclick='bakeDefaults()' title='Write every tuned value and the color list into boot_defaults.h (the file in the project).'>Bake into boot_defaults.h</button>
+    <button type='button' class='btn-io btn-block' onclick='resetToDefaults()' title='Send the values of boot_defaults.h to the board again (undo all tuning).'>Back to the defaults</button>
+    <p class='note-warn' id='bakeNote'></p>
+  </div>
+
+  </div>
+</div>
+
+<!-- Settings (gear) -->
+<div id='settingsModal' class='modal'>
+  <div class='modal-content form'>
+    <span class='close' onclick="closeModal('settingsModal')">&times;</span>
+    <h3>Settings</h3>
+    <label>Theme
+      <select id='themeSelect' onchange='setTheme(this.value)'>
+        <option value='dark'>Dark</option>
+        <option value='light'>Bright</option>
+        <option value='auto'>Auto (like the system)</option>
+        <option value='candy'>Candy</option>
+        <option value='sorbet'>Sorbet (bright)</option>
+        <option value='paper'>Paper (bright)</option>
+        <option value='ocean'>Ocean</option>
+        <option value='sunset'>Sunset</option>
+        <option value='phosphor'>Phosphor</option>
+      </select>
+    </label>
+    <p class='hint'>Theme: only in this browser.</p>
+    <hr>
+    <label>Board <input type='text' id='boardHost' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='bright3479.local'></label>
+    <label>User <input type='text' id='boardUser' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='only with web login'></label>
+    <label>Password <input type='password' id='boardPassword' autocomplete='off'></label>
+    <p class='hint'>Name.local or IP. Empty user: the login of a board with web login on is tried by its id (like flash.py).</p>
+    <p class='error-text' id='settingsError'></p>
+    <button type='button' class='btn-accent btn-block' onclick='switchBoard()'>Use this board</button>
+  </div>
+</div>
+
+<script src='app.js'></script>
+</body></html>

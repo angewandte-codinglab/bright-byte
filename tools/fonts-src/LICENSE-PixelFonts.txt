@@ -1,0 +1,35 @@
+Bitmap / pixel fonts used by tools/make_fonts.py (bitmap fonts are taken as is; pixel-outline fonts are rendered at
+their native pixel size, never smoothed). Chosen from the "classic" and "signage" kits of the bitmap-fonts catalogue.
+
+SIL Open Font License 1.1 (full text in fonts-src/OFL.txt, https://openfontlicense.org)
+  Press Start 2P        Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net)
+  Silkscreen            Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen)
+  Jacquard 12 / 24      Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jacquard)
+  VT323                 Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+  Bitcount Grid Single  Copyright 2024 The Bitcount Project Authors (https://github.com/petrvanblokland/TYPETR-Bitcount)
+  Doto                  Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+  Terminus Font         Copyright (C) 2020 Dimitar Toshkov Zhekov, Reserved Font Name "Terminus Font"
+                        (fonts-src/LICENSE-Terminus.txt)
+
+Public domain
+  misc-fixed 6x13, 6x13B, 7x13B, 9x18B   X11 misc-fixed fonts ("Public domain font. Share and enjoy.")
+  Bedstead (bedstead.c)                  Ben Harris and Simon Tatham, CC0; SAA5050 glyphs by Mullard (see the file header)
+
+MIT
+  Tom Thumb 4x6         Brian J. Swetland, Robey Pointer (via rpi-rgb-led-matrix / u8g2)
+
+BSD 2-Clause
+  Spleen 8x16           Copyright (c) 2018-2026, Frederic Cambus (fonts-src/LICENSE-Spleen.txt)
+
+SIL OFL 1.1 option of the GNU Unifont dual licence
+  GNU Unifont 8x16      Roman Czyborra, Paul Hardy and contributors (https://unifoundry.com), trimmed to Latin-1 + Euro
+
+Creative Commons Attribution-ShareAlike 4.0 (fonts-src/LICENSE-IBM-VileR.txt)
+  PxPlus IBM CGA, PxPlus IBM VGA 9x16
+                        The Ultimate Oldschool PC Font Pack by VileR, https://int10h.org/oldschool-pc-fonts/
+                        Share-alike: the derived bitmaps in src/fonts_more.h stay under CC BY-SA 4.0.
+
+GPL with font exception (http://www.gnu.org/licenses/gpl-faq.html#FontException)
+  Topaz a1200           Topaz is Copyright AmigaInc.; TrueType version Copyright 2009 by dMG of Trueschool and Divine
+                        Stylers (https://github.com/rewtnull/amigafonts)
+                        Embedding the bitmaps in firmware is not clearly covered by the font exception.

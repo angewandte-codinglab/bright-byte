@@ -1,0 +1,10 @@
+.pio/
+.DS_Store
+**/.DS_Store
+secrets.h
+compile_commands.json
+platformio_override.ini
+backups/
+tools/board_ids.json
+__pycache__/
+.claude/

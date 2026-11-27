@@ -1,0 +1,105 @@
+# bright-byte
+
+A pixel editor for stacked HUB75 64x32 LED panels, driven by an Adafruit
+MatrixPortal ESP32-S3. You draw in a web page at **http://brightNNNN.local**
+(NNNN = the board's 4-digit id, shown on the boot screen) and the picture appears
+on the panels live, over a WebSocket stream.
+
+![The pixel editor in the web page](media/sorbet.png)
+
+Web page, top to bottom:
+* **Pixels**: the pixel editor (see below), with its **Playback** module (the board plays the steps of a drawing again, also without WiFi)
+* **Image** and **Dithering**: main brightness, skip pixels, vignette, depth, gamma, black floor, and the dither (mode, pattern, amount, refresh) that turns the colors into real LED power between the steps the panel can show (`dither.ino`)
+* **Panel settings**: panel count, layout, bit depth, double buffer, show the last drawing on startup
+* **Schedule**: on/off periods per weekday (NTP time, timezone, optional pulsing pixel while off)
+* **Motion sensor**: the board's accelerometer as a pen: tilt moves it, the DOWN button draws, UP switches it on / off
+* **Settings** (the wheel): theme, board name (`<name>.local`), own WiFi, optional page login, boot font and color
+
+## Where is what
+| File | |
+|---|---|
+| `web/pixel_editor.js`, `web/pixels.css`, `pixel_image.ino` | the pixel editor: all drawing happens in the browser, the board gets the finished picture and keeps saved drawings |
+| `pixel_stream.cpp`, `pixel_playback.ino` | the live stream (WebSocket, port 81) and the playback on the board |
+| `settings.h` | every setting with default, min and max |
+| `hub75.ino` | pins, panel setup, boot screen |
+| `dither.ino` | brightness -> LED power, dithered |
+| `schedule.ino`, `motion.ino` | schedule + NTP clock, the motion pen |
+| `web_server.ino`, `web/`, `web_page.h` | web interface (edit `web/`, then `python3 tools/build_web_page.py`) |
+| `storage.ino`, `settings_json.ino`, `last_content.ino` | settings and drawings in flash, the last drawing after a reboot |
+
+## Build & upload
+1. `cp secrets.h.example secrets.h` and enter your WiFi (`secrets.h` is not in git).
+2. First upload over USB: `pio run -e matrixportal_esp32s3 -t upload`
+3. After that over WiFi: `python3 tools/flash.py --ota --host-ip <this computer's IP>` (backs up the drawings and settings first, flashes, puts them back; `--no-backup` for a new board, `--restore <folder>`). Every flash gives the board a new random id (`brightNNNN`), kept in `tools/board_ids.json`.
+
+The patched Protomatter is part of the project (`lib/Adafruit_Protomatter`), so it builds on any computer without extra setup. In the Arduino IDE open `Matrix.ino`, board *Adafruit MatrixPortal ESP32-S3*, *USB CDC On Boot: Enabled*, *PSRAM: OPI PSRAM*, install Adafruit GFX, Adafruit BusIO and ArduinoJson 7, and copy `lib/Adafruit_Protomatter` into your Arduino `libraries` folder (not the stock Protomatter).
+
+### Testing the web page locally
+`python3 tools/serve_page.py --board bright3479.local`, then open http://localhost:8000 (without `--board`: drawing, tools and layers work, the board's parts give an error). When it is right: `python3 tools/build_web_page.py` and flash.
+
+If no known WiFi can be joined the board opens its own WPA2 network named by its id (e.g. `3479`, password `creativecoding3479`) -> http://192.168.4.1.
+
+## Pixel editor
+
+The **Pixels** area draws pixel by pixel on a picture as big as the panels (64 x 32 per panel). Every change goes to the panels right away over the live stream (only what changed is sent). Brightness, dithering and the schedule work on the drawing.
+
+### Tools
+
+Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (Pencil and Line start at 1 px). Mirror left-right and top-bottom works for brushes and shapes. With a selection active, every brush only paints inside it.
+
+| Tool | Key | What it does |
+|---|---|---|
+| Pencil | B | Freehand pixels |
+| Spray | A | Gaussian spray with radius and flow |
+| Line | L | Straight line, Shift snaps to 45 degrees |
+| Rectangle | R | Outline or filled, Shift = square |
+| Ellipse | O | Outline or filled, Shift = circle |
+| Fill | G | Tolerance, connected pixels only or all, edges from this layer or the whole picture. Dither fill uses a Bayer pattern, and the gaps stay or get the other color |
+| Text | K | Click where it goes and type. Pixel fonts 5x7, 3x5 and more, size 1-8x, letter spacing, left / center / right. The text stays editable until Enter. The fonts are loaded from the board (`/fonts.js`) the first time Text is used |
+| Select / cut | M | Cut, copy, paste, clear, cut to a new layer |
+| Move | V | The selection or the whole layer. Wrap around the edges, arrow keys move by 1 px |
+| Rotate | T | Drag a rectangle, then drag to turn it. Shift = 15 degree steps, arrow keys = 1 degree. Sharp or smooth. Turning again before Apply starts from the original pixels, so they do not wear down |
+| Scale | S | Drag a rectangle, then drag: right / down = bigger, Shift keeps the proportions. Set width x height, or 50 / 200 / 300 % |
+| Distort | W | Push, twirl, bulge, pinch, scatter. Works like liquify, so slow moves add up |
+| Eraser | E | Makes pixels empty (black) |
+| Pick color | I | Takes a color from the picture |
+
+### Colors
+
+- Front and back color. A right click draws with the back color. X swaps them.
+- A palette made for LEDs, and the last used colors (keys 1-0 pick from the palette).
+- Undo / redo, 80 steps.
+
+### Layers
+
+- Up to 16 layers, each with an eye (show / hide) and an opacity.
+- **Drag the grip** at the left of a layer to move it up or down.
+- Buttons: new, copy, merge down, clear, delete. Double click a layer to rename it.
+- **Last to layer** (Ctrl + Shift + J) moves what was drawn in the last step, and in the seconds before it (20 by default, adjustable), to a layer of its own. On that layer, Ctrl + Shift + Z takes away its oldest step again.
+- Paste on a new layer: Ctrl + Shift + V.
+- Empty pixels are black on the panels (an LED that is off).
+
+### Saving and files
+
+| | |
+|---|---|
+| **Browser** | The drawing is kept in the browser (localStorage) by itself |
+| **Save / Open** | Keeps the drawing on the board as `/drawings/<n>.json` (up to 32 drawings, 160 KB each). Layers are packed as runs of equal pixels, so pixel art stays small. Any browser can open it. If saving fails (too big, no connection, board full) the page says so and offers a file download instead |
+| **Download .json** | The drawing with all its layers |
+| **Download .png** | 1 pixel = 1 LED, or 10x bigger. A small window asks whether black pixels become see-through and sets the opacity |
+| **Download .svg** | The picture, or every layer as its own group with visibility and opacity (for Inkscape, Illustrator, a laser cutter). Black pixels are left out, so they are see-through |
+| **Open file** | Takes such a .json, or a picture (.png, .gif, .jpg ...) that becomes a new layer, scaled down to fit |
+
+### Keyboard shortcuts
+
+| Keys | |
+|---|---|
+| B A L R O G K | Pencil, Spray, Line, Rectangle, Ellipse, Fill, Text |
+| M V T S W E I | Select, Move, Rotate, Scale, Distort, Eraser, Pick color |
+| `[` `]` | Brush size |
+| X | Swap front and back color |
+| 1 - 0 | Palette colors |
+| Ctrl + Z / Shift + Z / Y | Undo / redo |
+| Ctrl + S | Save |
+| Ctrl + A / D / X / C / V | Select all / deselect / cut / copy / paste |
+| Delete, Esc | Clear selection, cancel |

@@ -1,0 +1,388 @@
+/*
+ * Structural stylesheet — layout and component skeletons only.
+ * All "look" decisions (fonts, colors, radii, glyphs, motion) come from
+ * design tokens (CSS custom properties) defined in theme.css, which is the
+ * currently active template from design/templates/. Edit templates there,
+ * preview with `npm run design`, activate to copy one here as theme.css.
+ *
+ * The :root block below is only a fallback so the UI stays usable if
+ * theme.css is missing from SPIFFS — it mirrors the "classic" template.
+ */
+
+:root {
+    /* typography */
+    --font-family: "Source Code Pro", monospace;
+    --font-size: 16px;
+    --font-size-h1: 2em;
+    --font-size-h2: 1.5em;
+    --font-size-small: 12px;
+    --font-size-tiny: 10px;
+    --text-transform: uppercase;
+    --letter-spacing: normal;
+    --heading-weight: bold;
+
+    /* colors */
+    --bg-page: #000000;
+    --bg-container: #222222;
+    --bg-panel: #333333;
+    --bg-control: #444444;
+    --bg-control-hover: #555555;
+    --bg-control-active: #666666;
+    --bg-empty: #222222;
+    --bg-modal: #ffffff;
+    --text-modal: #000000;
+    --text-primary: #ffffff;
+    --text-secondary: #cccccc;
+    --text-muted: #666666;
+    --border: #555555;
+    --border-subtle: #444444;
+    --border-hover: #777777;
+    --accent: #007bff;
+    --accent-hover: #0056b3;
+    --accent-active: #004085;
+    --accent-contrast: #ffffff;
+    --accent-2: #ff6b6b;
+    --accent-2-hover: #ff5252;
+    --io: #28a745;
+    --io-hover: #218838;
+    --io-contrast: #ffffff;
+    --active: #4CAF50;
+    --active-glow: 0 0 0 2px rgba(76, 175, 80, 0.4);
+    --warn: #ffc107;
+    --warn-glow: 0 0 4px rgba(255, 193, 7, 0.9);
+
+    /* shape & motion */
+    --radius-lg: 10px;
+    --radius-md: 8px;
+    --radius-sm: 5px;
+    --radius-xs: 4px;
+    --border-w: 1px;
+    --border-w-strong: 2px;
+    --hover-lift: translateY(-2px);
+    --transition: all 0.3s;
+
+    /* glyphs */
+    --char-collapsed: ">";
+    --char-expanded: "v";
+    --char-up: "^";
+    --char-down: "v";
+}
+
+/* Padding and borders count into every element's width — without this the
+   grid cells (divs) in the grids overflow their panel. */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--font-family);
+    font-size: var(--font-size);
+    letter-spacing: var(--letter-spacing);
+    margin: 20px;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    text-transform: var(--text-transform);
+}
+
+.container {
+    max-width: 600px;
+    background: var(--bg-container);
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    margin: 0 auto;
+    border: var(--border-w) solid var(--border-subtle);
+}
+
+h1 {
+    color: var(--text-primary);
+    text-align: center;
+    text-transform: var(--text-transform);
+    font-size: var(--font-size-h1);
+    font-weight: var(--heading-weight);
+}
+
+h2 {
+    color: var(--text-primary);
+    border-bottom: var(--border-w-strong) solid var(--border);
+    padding-bottom: 10px;
+    text-transform: var(--text-transform);
+    font-size: var(--font-size-h2);
+    font-weight: var(--heading-weight);
+}
+
+#ip-display {
+    color: var(--text-muted);
+}
+
+.control-group {
+    margin: 15px 0;
+    padding: 15px;
+    background: var(--bg-panel);
+    border-radius: var(--radius-md);
+    border: var(--border-w) solid var(--border);
+}
+
+.slider-container, .dropdown-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.slider-label {
+    min-width: 80px;
+    color: var(--text-secondary);
+    text-transform: var(--text-transform);
+}
+
+.slider-value {
+    min-width: 40px;
+    text-align: right;
+    color: var(--text-primary);
+}
+
+select {
+    padding: 6px 12px;
+    background: var(--bg-control);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+    font-size: var(--font-size-small);
+    font-family: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    flex: 1;
+}
+
+select:focus {
+    outline: none;
+    border-color: var(--border-hover);
+    background: var(--bg-control-hover);
+}
+
+input[type='range'] {
+    flex: 1;
+    accent-color: var(--accent);
+}
+
+button {
+    font-family: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+}
+
+.color-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--text-primary);
+    text-shadow: 1px 1px 2px black;
+    pointer-events: none;
+}
+
+button[type='submit'] {
+    background: var(--bg-control-active);
+    color: var(--text-primary);
+    padding: 15px 30px;
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    width: 100%;
+    margin-top: 10px;
+    transition: var(--transition);
+}
+
+button[type='submit']:hover {
+    background: var(--bg-control-hover);
+    transform: var(--hover-lift);
+}
+
+/* Zero-specificity default so component classes always win */
+:where(button[type='button']) {
+    background: var(--bg-control);
+    color: var(--text-primary);
+    border: var(--border-w) solid var(--border);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+:where(button[type='button']):hover {
+    background: var(--bg-control-hover);
+}
+
+.checkbox-container {
+    margin: 10px 0;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--text-secondary);
+    text-transform: var(--text-transform);
+}
+
+.checkbox-label input {
+    margin-right: 8px;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+}
+
+.days-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin: 10px 0;
+}
+
+.day-label {
+    display: flex;
+    align-items: center;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.day-label input {
+    margin-right: 5px;
+    accent-color: var(--accent);
+}
+
+input[type='time'],
+input[type='text'] {
+    flex: 1;
+    padding: 6px 12px;
+    background: var(--bg-control);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--font-size-small);
+}
+
+.schedule-hint {
+    color: var(--text-muted);
+    font-size: var(--font-size-small);
+    text-transform: none;
+    margin: 10px 0 0 0;
+}
+
+/* "Use Browser Timezone" button + its result text */
+.button-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.button-row .schedule-hint {
+    margin: 0;
+}
+
+.schedule-status {
+    font-size: var(--font-size-small);
+    text-transform: none;
+    margin: 6px 0 0 0;
+}
+
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-content {
+    background-color: var(--bg-modal);
+    margin: 15% auto;
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    border: var(--border-w) solid var(--border);
+    width: 300px;
+    color: var(--text-modal);
+}
+
+.close {
+    color: var(--text-muted);
+    float: right;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.close:hover {
+    color: var(--text-modal);
+}
+
+/* Collapsible sections */
+.collapsible-header {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.collapse-indicator {
+  display: inline-block;
+  width: 1em;
+  margin-right: 6px;
+  font-family: var(--font-family);
+}
+
+.collapse-indicator::before {
+  content: var(--char-expanded);
+}
+
+.control-group.collapsed .collapse-indicator::before {
+  content: var(--char-collapsed);
+}
+
+.control-group.collapsed > *:not(h2) {
+  display: none;
+}
+
+/* Button roles (replace the old inline styles in index.html) */
+button.btn-accent {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border: var(--border-w) solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+button.btn-accent:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+button.btn-io {
+    background: var(--io);
+    color: var(--io-contrast);
+    border: var(--border-w) solid var(--io);
+    border-radius: var(--radius-sm);
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+button.btn-io:hover {
+    background: var(--io-hover);
+    border-color: var(--io-hover);
+}
+
+button.btn-block {
+    width: 100%;
+    margin: 5px 0;
+}
+
+button.btn-sm {
+    padding: 8px 16px;
+    font-size: var(--font-size-small);
+    margin-right: 10px;
+}

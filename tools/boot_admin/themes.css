@@ -1,0 +1,70 @@
+/*
+ * Themes: candy, sorbet, paper, ocean, sunset, phosphor
+ * Partner themes. They override
+ * only the color tokens of theme.css (surfaces, text, lines, accent, accent-2,
+ * io, active, warn); shape, type, glyphs and status colors (--ok / --bad /
+ * --wait) stay those of Terminal. Load after theme.css. Selected by
+ * <html data-theme='candy'> etc. (see PARTNER_THEMES in app.js and the inline
+ * script in index.html). Bright ones: sorbet, paper. The rest are dark.
+ */
+
+:root[data-theme='candy'] {
+    --bg-page: #1b1426; --bg-container: #1b1426; --bg-panel: #22192f; --bg-empty: #1b1426; --bg-modal: #22192f;
+    --bg-control: #2b2039; --bg-control-hover: #3a2b4d; --bg-control-active: #4a3762;
+    --text-primary: #f3eaff; --text-modal: #f3eaff; --text-secondary: #b9a6d6; --text-muted: #7a6896;
+    --border: #3d2f52; --border-subtle: #2b2039; --border-hover: #ff5fc8;
+    --accent: #ff5fc8; --accent-hover: #ff85d6; --accent-active: #e04aae; --accent-contrast: #1b1426;
+    --accent-2: #8fd3ff; --accent-2-hover: #b0e0ff;
+    --io: #2b2039; --io-hover: #3a2b4d; --io-contrast: #f3eaff;
+    --active: #3dff8f; --warn: #ffe066;
+}
+:root[data-theme='sorbet'] {
+    --bg-page: #fff3f8; --bg-container: #fff3f8; --bg-panel: #ffffff; --bg-empty: #fff3f8; --bg-modal: #ffffff;
+    --bg-control: #fbe3ee; --bg-control-hover: #f6cfe0; --bg-control-active: #f0bad2;
+    --text-primary: #3a2340; --text-modal: #3a2340; --text-secondary: #7a5872; --text-muted: #b28aa6;
+    --border: #ebc3d6; --border-subtle: #f6dbe7; --border-hover: #e0007a;
+    --accent: #e0007a; --accent-hover: #ff1a90; --accent-active: #b80064; --accent-contrast: #ffffff;
+    --accent-2: #1f7fe0; --accent-2-hover: #4797ea;
+    --io: #fbe3ee; --io-hover: #f6cfe0; --io-contrast: #3a2340;
+    --active: #e0007a; --warn: #e05a00;
+}
+:root[data-theme='paper'] {
+    --bg-page: #fbf7ec; --bg-container: #fbf7ec; --bg-panel: #fffdf6; --bg-empty: #fbf7ec; --bg-modal: #fffdf6;
+    --bg-control: #f1ebdb; --bg-control-hover: #e6dec9; --bg-control-active: #dbd1b8;
+    --text-primary: #2e2a24; --text-modal: #2e2a24; --text-secondary: #6b6354; --text-muted: #a39a86;
+    --border: #d6cdb6; --border-subtle: #e8e1cf; --border-hover: #2e2a24;
+    --accent: #2e2a24; --accent-hover: #000000; --accent-active: #4a443a; --accent-contrast: #fbf7ec;
+    --accent-2: #b8326a; --accent-2-hover: #cf4a80;
+    --io: #f1ebdb; --io-hover: #e6dec9; --io-contrast: #2e2a24;
+    --active: #2367a8; --warn: #c25d0c;
+}
+:root[data-theme='ocean'] {
+    --bg-page: #0e1a2b; --bg-container: #0e1a2b; --bg-panel: #13223a; --bg-empty: #0e1a2b; --bg-modal: #13223a;
+    --bg-control: #1a2c47; --bg-control-hover: #243a5c; --bg-control-active: #2e4970;
+    --text-primary: #d6e4f5; --text-modal: #d6e4f5; --text-secondary: #8fa8c4; --text-muted: #5d7a99;
+    --border: #26395a; --border-subtle: #1a2c47; --border-hover: #5fe0ff;
+    --accent: #5fe0ff; --accent-hover: #8aeaff; --accent-active: #3cc8ea; --accent-contrast: #0e1a2b;
+    --accent-2: #ffb38a; --accent-2-hover: #ffc8a8;
+    --io: #1a2c47; --io-hover: #243a5c; --io-contrast: #d6e4f5;
+    --active: #5fe0ff; --warn: #f0d27a;
+}
+:root[data-theme='sunset'] {
+    --bg-page: #24141a; --bg-container: #24141a; --bg-panel: #2d1920; --bg-empty: #24141a; --bg-modal: #2d1920;
+    --bg-control: #3a2029; --bg-control-hover: #4a2a35; --bg-control-active: #5c3442;
+    --text-primary: #fbe3d6; --text-modal: #fbe3d6; --text-secondary: #c9a08f; --text-muted: #9a6f7c;
+    --border: #4f2e3a; --border-subtle: #3a2029; --border-hover: #ffb347;
+    --accent: #ff6b6b; --accent-hover: #ff8a8a; --accent-active: #e85555; --accent-contrast: #24141a;
+    --accent-2: #ffb347; --accent-2-hover: #ffc670;
+    --io: #3a2029; --io-hover: #4a2a35; --io-contrast: #fbe3d6;
+    --active: #ffd166; --warn: #ff9f5a;
+}
+:root[data-theme='phosphor'] {
+    --bg-page: #07110a; --bg-container: #07110a; --bg-panel: #0b1a10; --bg-empty: #07110a; --bg-modal: #0b1a10;
+    --bg-control: #102417; --bg-control-hover: #183520; --bg-control-active: #20452a;
+    --text-primary: #9fe8a8; --text-modal: #9fe8a8; --text-secondary: #6aa874; --text-muted: #4c7a55;
+    --border: #1d3a25; --border-subtle: #12261a; --border-hover: #6dff8a;
+    --accent: #6dff8a; --accent-hover: #a0ffb2; --accent-active: #4fe06c; --accent-contrast: #07110a;
+    --accent-2: #d4ff7a; --accent-2-hover: #e2ff9e;
+    --io: #102417; --io-hover: #183520; --io-contrast: #9fe8a8;
+    --active: #6dff8a; --warn: #e6ff9e;
+}
