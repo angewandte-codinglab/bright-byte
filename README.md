@@ -7,13 +7,18 @@ on the panels live, over a WebSocket stream.
 
 ![The pixel editor in the web page](media/sorbet.png)
 
-Web page, top to bottom:
-* **Pixels**: the pixel editor (see below), with its **Playback** module (the board plays the steps of a drawing again, also without WiFi)
-* **Image** and **Dithering**: main brightness, skip pixels, vignette, depth, gamma, black floor, and the dither (mode, pattern, amount, refresh) that turns the colors into real LED power between the steps the panel can show (`dither.ino`)
-* **Panel settings**: panel count, layout, bit depth, double buffer, show the last drawing on startup
-* **Schedule**: on/off periods per weekday (NTP time, timezone, optional pulsing pixel while off)
-* **Motion sensor**: the board's accelerometer as a pen: tilt moves it, the DOWN button draws, UP switches it on / off
-* **Settings** (the wheel): theme, board name (`<name>.local`), own WiFi, optional page login, boot font and color
+## Hardware & software requirements
+
+**Hardware**
+* **Board:** Adafruit MatrixPortal ESP32-S3
+* **Panels:** 1 - 10 HUB75 LED panels, 64 x 32 pixels each, stacked vertically. So far tested only on common P4 HUB75 panels (64 x 32, 1/16 scan). It should work with most HUB75 panels of that size; other sizes or scan rates need changes in `hub75.ino`.
+* **Power:**
+  * **USB-C** to the MatrixPortal works, also from a **power bank**. USB cannot deliver full brightness in every case: a lot of the panels lit up bright (e.g. full white) draws more than USB gives, and the board can brown out (reset).
+  * **5 V power supply, 4 - 6 A:** for full brightness without brown-outs.
+
+**Software**
+* **Drawing:** a current web browser (computer, tablet or phone) on the same WiFi as the board, or on the board's own WiFi (see below). Nothing to install.
+* **Building and flashing:** PlatformIO (or the Arduino IDE, see below) and Python 3 for the tools in `tools/`.
 
 ## Where is what
 | File | |
