@@ -1,7 +1,7 @@
 # bright-byte
 
 A pixel editor for stacked HUB75 64x32 LED panels, driven by an Adafruit
-MatrixPortal ESP32-S3. You draw in a web page at **http://brightNNNN.local**
+MatrixPortal ESP32-S3. You draw in a web page at **http://matrixNNNN.local**
 (NNNN = the board's 4-digit id, shown on the boot screen) and the picture appears
 on the panels live, over a WebSocket stream.
 
@@ -35,14 +35,14 @@ on the panels live, over a WebSocket stream.
 ## Build & upload
 1. `cp secrets.h.example secrets.h` and enter your WiFi (`secrets.h` is not in git).
 2. First upload over USB: `pio run -e matrixportal_esp32s3 -t upload`
-3. After that over WiFi: `python3 tools/flash.py --ota --host-ip <this computer's IP>` (backs up the drawings and settings first, flashes, puts them back; `--no-backup` for a new board, `--restore <folder>`). Every flash gives the board a new random id (`brightNNNN`), kept in `tools/board_ids.json`.
+3. After that over WiFi: `python3 tools/flash.py --ota --host-ip <this computer's IP>` (backs up the drawings and settings first, flashes, puts them back; `--no-backup` for a new board, `--restore <folder>`). Every flash gives the board a new random id (`matrixNNNN`), kept in `tools/board_ids.json`. The web page is English; `--lang de` flashes it in German (only that language is stored on the board, translations in `web/lang/de.js`; `tools/serve_page.py --lang de` shows it locally).
 
 The patched Protomatter is part of the project (`lib/Adafruit_Protomatter`), so it builds on any computer without extra setup. In the Arduino IDE open `Matrix.ino`, board *Adafruit MatrixPortal ESP32-S3*, *USB CDC On Boot: Enabled*, *PSRAM: OPI PSRAM*, install Adafruit GFX, Adafruit BusIO and ArduinoJson 7, and copy `lib/Adafruit_Protomatter` into your Arduino `libraries` folder (not the stock Protomatter).
 
 ### Testing the web page locally
-`python3 tools/serve_page.py --board bright3479.local`, then open http://localhost:8000 (without `--board`: drawing, tools and layers work, the board's parts give an error). When it is right: `python3 tools/build_web_page.py` and flash.
+`python3 tools/serve_page.py --board matrix3479.local`, then open http://localhost:8000 (without `--board`: drawing, tools and layers work, the board's parts give an error). When it is right: `python3 tools/build_web_page.py` and flash.
 
-If no known WiFi can be joined the board opens its own WPA2 network named by its id (e.g. `3479`, password `creativecoding3479`) -> http://192.168.4.1.
+If no known WiFi can be joined the board opens its own WPA2 network named by its id (e.g. `3479`, password `matrix3479`) -> http://192.168.4.1.
 
 ## Pixel editor
 
@@ -108,3 +108,12 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | Ctrl + S | Save |
 | Ctrl + A / D / X / C / V | Select all / deselect / cut / copy / paste |
 | Delete, Esc | Clear selection, cancel |
+
+## License
+
+bright-byte is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it
+for noncommercial purposes (personal, hobby, research, education, charities) as long as you keep the license and the
+line `Required Notice: Copyright 2026 Jonas Bohatsch`. Commercial use needs a separate permission from the author.
+
+The libraries and fonts it contains keep their own licenses (BSD, MIT, SIL OFL, public domain), listed in
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

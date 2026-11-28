@@ -25,7 +25,7 @@ const SECTIONS = [
     { key: 'ditherAmount', target: 'panel', label: 'Amount', type: 'range', min: 0, max: 100, unit: '%',
       title: '100% = full dither, every brightness is shown exactly on average. 0% = no dither: each color is rounded to the nearest step the panel can show.' },
     { key: 'ditherRefreshFrames', target: 'panel', label: 'Refresh (frames)', type: 'range', min: 1, max: 60,
-      format: v => 'every ' + v + (v === 1 ? ' frame' : ' frames'),
+      format: v => tr(v === 1 ? 'every {0} frame' : 'every {0} frames', v),
       title: 'How many frames (1 frame = 33 ms) the dither pattern stays put before it moves. Moving hides the pattern but makes dim colors shimmer.' },
     { key: 'ditherRefreshEnabled', target: 'panel', label: 'Refresh dither pattern', type: 'checkbox',
       title: 'Unchecked: the pattern never moves, a fixed still texture whatever the refresh above says.' },
@@ -39,13 +39,13 @@ const SECTIONS = [
     { key: 'panelBrightness', target: 'panel', label: 'Main brightness', type: 'range', min: 0, max: 100, unit: '%',
       title: 'Hardware dimming: the LEDs are lit for a shorter time, every color step stays, no dither. Tip for a visible dither: main brightness 100 and a low depth.' },
     { key: 'skipPixels', target: 'panel', label: 'Skip pixels', type: 'range', min: 1, max: 16,
-      format: v => v === 1 ? 'off' : 'every ' + v + (v === 2 ? 'nd' : v === 3 ? 'rd' : 'th') + ' drawn',
+      format: v => v === 1 ? tr('off') : tr('every {0}{1} drawn', v, v === 2 ? 'nd' : v === 3 ? 'rd' : 'th'),
       title: 'Only every n-th LED is drawn, the others stay black, spread evenly over the panels (2 = a checkerboard, half the LEDs; 4 = one LED in four). 1 = off, every LED drawn. Saves power. For the whole device.' },
     { key: 'vignette', target: 'panel', label: 'Vignette', type: 'range', min: 0, max: 100,
-      format: v => v ? v + '%' : 'off',
+      format: v => v ? v + '%' : tr('off'),
       title: 'Darker towards the edges of the picture (all panels together), for drawings: how much darker the middle of the edges gets (the corners as much). The dither makes the in-between brightness. For the whole device.' },
     { key: 'panelDitherBits', target: 'panel', label: 'Depth', type: 'range', min: 1, max: 6,
-      format: v => v === 6 ? 'off' : v + (v === 1 ? ' bit' : ' bits') + ' (' + (2 ** v) + ' levels)',
+      format: v => v === 6 ? tr('off') : tr(v === 1 ? '{0} bit ({1} levels)' : '{0} bits ({1} levels)', v, 2 ** v),
       title: 'How many levels of the full LED power each color is made from (1 bit = off or fully on). 6 = off.' },
     { key: 'gammaMode', target: 'panel', label: 'Gamma', type: 'select',
       options: [[0, 'Off (linear)'], [1, 'CIE 1931'], [2, 'Power'], [3, 'Adafruit (2.8)']],
@@ -131,9 +131,9 @@ async function request(path, options) {
   try {
     response = await fetch(path, Object.assign({ signal: controller.signal }, options));
   } catch (e) {
-    showConnectionProblem(e.name === 'AbortError'
+    showConnectionProblem(tr(e.name === 'AbortError'
       ? 'The board does not answer. Your changes stay in this page and are sent again.'
-      : 'No connection to the board. Your changes stay in this page and are sent again.');
+      : 'No connection to the board. Your changes stay in this page and are sent again.'));
     throw e;
   } finally {
     clearTimeout(timer);
@@ -142,8 +142,8 @@ async function request(path, options) {
   try { data = await response.json(); } catch (e) { /* not JSON: an error page */ }
   if (data === null) {
     showConnectionProblem(response.status === 401
-      ? 'Login needed: reload the page and sign in.'
-      : 'The board answered with an error (' + response.status + '). Try again in a moment.');
+      ? tr('Login needed: reload the page and sign in.')
+      : tr('The board answered with an error ({0}). Try again in a moment.', response.status));
     throw new Error('HTTP ' + response.status);
   }
   hideConnectionProblem();
@@ -161,7 +161,7 @@ function get(path) {
 // anything that fails without its own handling (a button, a poll) at least shows the note
 window.addEventListener('unhandledrejection', event => {
   const note = document.getElementById('connNote');
-  if (note && note.hidden) showConnectionProblem('Something did not work: ' + ((event.reason && event.reason.message) || event.reason));
+  if (note && note.hidden) showConnectionProblem(tr('Something did not work: {0}', (event.reason && event.reason.message) || event.reason));
 });
 
 function queueChange(target, key, value) {
@@ -203,12 +203,12 @@ async function flushChanges() {
 }
 
 async function savePanelSettings() {
-  if (!await flushChanges()) { setPanelSaveNote('Not saved: the board did not get the changes yet.'); return; }
+  if (!await flushChanges()) { setPanelSaveNote(tr('Not saved: the board did not get the changes yet.')); return; }
   await post('/panel/save');
-  setPanelSaveNote('Settings saved.');
+  setPanelSaveNote(tr('Settings saved.'));
 }
 
-const UNSAVED_TEXT = 'Settings changed - not saved yet (press Save settings).';
+const UNSAVED_TEXT = tr('Settings changed - not saved yet (press Save settings).');
 
 // the same note sits under every Save settings button
 function setPanelSaveNote(text) {
@@ -217,11 +217,11 @@ function setPanelSaveNote(text) {
 
 function showRebootNote() {
   const note = document.getElementById('rebootNote');
-  note.innerHTML = 'Reboot needed to apply panel count / layout / bit depth. ' +
-    '<button type="button" class="btn-sm" onclick="rebootDevice()">Reboot now (saves settings)</button>';
+  note.innerHTML = tr('Reboot needed to apply panel count / layout / bit depth.') + ' ' +
+    '<button type="button" class="btn-sm" onclick="rebootDevice()">' + tr('Reboot now (saves settings)') + '</button>';
 }
 
-const REBOOTING_TEXT = 'Rebooting... reload this page in a few seconds.';
+const REBOOTING_TEXT = tr('Rebooting... reload this page in a few seconds.');
 
 async function rebootDevice() {
   await post('/reboot');
@@ -230,7 +230,7 @@ async function rebootDevice() {
 
 // the Reboot button at the end of the page
 async function rebootFromButton() {
-  if (!confirm('Reboot the board? Unsaved settings are saved first.')) return;
+  if (!confirm(tr('Reboot the board? Unsaved settings are saved first.'))) return;
   if (!await flushChanges()) return;   // the note on top says why
   await post('/reboot');
   document.getElementById('rebootButtonNote').textContent = REBOOTING_TEXT;
@@ -249,10 +249,10 @@ function buildControls() {
   for (const section of SECTIONS) {
     const container = document.getElementById(section.place === 'setup' ? 'setupControls' : 'controls');
     const group = element('div', 'control-group');
-    group.dataset.collapse = section.title;
+    group.dataset.collapse = section.title;   // the English name: the key of the collapsed state and the module order
     const heading = element('h2');
     if (section.enable) heading.appendChild(buildSectionEnable(section.enable));
-    heading.appendChild(document.createTextNode(section.title));
+    heading.appendChild(document.createTextNode(tr(section.title)));
     group.appendChild(heading);
     for (const def of section.items) group.appendChild(buildControl(def));
     container.appendChild(group);
@@ -309,7 +309,7 @@ function initCollapsibleSections() {
 // the on/off checkbox in a section's heading, like the one of the schedule
 function buildSectionEnable(def) {
   const label = element('label', 'section-enable');
-  if (def.title) label.title = def.title;
+  if (def.title) label.title = tr(def.title);
   const input = element('input');
   input.type = 'checkbox';
   input.id = def.key;
@@ -343,8 +343,9 @@ function inPixels() { return document.body.dataset.app === 'pixels'; }
 function buildControl(def) {
   if (def.type === 'pen') {   // Pixels only (pixels.css): DOWN draws, and where the pen is
     const box = element('div', 'motion-pen');
-    box.innerHTML = "<label class='checkbox-label' title='Tilting moves a pen over the drawing; while DOWN on the board is held it draws with the tool, like the mouse. UP on the board switches Motion (the pen) on / off.'>"
-      + "<input type='checkbox' id='motionPenDraws' checked> DOWN button draws (pen)</label><p class='reboot-note' id='pxPenNote'></p>";
+    box.innerHTML = "<label class='checkbox-label'><input type='checkbox' id='motionPenDraws' checked> <span></span></label><p class='reboot-note' id='pxPenNote'></p>";
+    box.querySelector('label').title = tr('Tilting moves a pen over the drawing; while DOWN on the board is held it draws with the tool, like the mouse. UP on the board switches Motion (the pen) on / off.');
+    box.querySelector('label span').textContent = tr('DOWN button draws (pen)');
     return box;
   }
   if (def.type === 'note') {
@@ -353,7 +354,8 @@ function buildControl(def) {
     return note;
   }
   if (def.type === 'button') {
-    const button = element('button', 'btn-io btn-block', def.label);
+    const button = element('button', 'btn-io btn-block');
+    button.textContent = tr(def.label);
     button.type = 'button';
     button.onclick = def.action;
     return button;
@@ -362,21 +364,22 @@ function buildControl(def) {
   if (def.type === 'checkbox') {
     const box = element('div', 'checkbox-container');
     const label = element('label', 'checkbox-label');
-    if (def.title) label.title = def.title;
+    if (def.title) label.title = tr(def.title);
     const input = element('input');
     input.type = 'checkbox';
     input.id = def.key;
     input.onchange = () => { queueChange(def.target || 'settings', def.key, input.checked ? 1 : 0); updateControlVisibility(); };
     label.appendChild(input);
-    label.appendChild(document.createTextNode(def.label));
+    label.appendChild(document.createTextNode(tr(def.label)));
     box.appendChild(label);
     controlElements[def.key] = { input, valueLabel: null, def, row: box };
     return box;
   }
 
   const row = element('div', def.type === 'range' ? 'slider-container' : 'dropdown-container');
-  const label = element('span', 'slider-label', def.label);
-  if (def.title) label.title = def.title;
+  const label = element('span', 'slider-label');
+  label.textContent = tr(def.label);
+  if (def.title) label.title = tr(def.title);
   row.appendChild(label);
 
   let input;
@@ -393,7 +396,7 @@ function buildControl(def) {
     };
   } else {
     input = element('select');
-    for (const [value, text] of def.options) input.add(new Option(text, value));
+    for (const [value, text] of def.options) input.add(new Option(tr(text), value));
     input.onchange = () => {
       queueChange(def.target || 'settings', def.key, Number(input.value));
       updateControlVisibility();
@@ -515,7 +518,7 @@ function resetThemeLook() {
 systemIsLight.addEventListener('change', () => { applyTheme(); applyThemeLook(); });
 applyTheme();
 
-let deviceInfo = { name: 'bright', hostname: 'bright', hotspotEnabled: 1, user: '', hasPassword: false };
+let deviceInfo = { name: 'matrix', hostname: 'matrix', hotspotEnabled: 1, user: '', hasPassword: false, wifiSsid: '', hasWifiPassword: false };
 
 async function loadDeviceInfo() {
   try { deviceInfo = await get('/device'); } catch (e) { return; }
@@ -535,29 +538,33 @@ function showDeviceName() {
 }
 
 function hostnameOf(name) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'bright';
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'matrix';
 }
 
-// the board's own WiFi and default page login: creativecoding + the id (defaultPassword() in device_settings.ino)
-function defaultLoginPassword() { return 'creativecoding' + (deviceInfo.boardId || ''); }
+// the board's own WiFi and default page login: matrix + the id (defaultPassword() in device_settings.ino)
+function defaultLoginPassword() { return 'matrix' + (deviceInfo.boardId || ''); }
 
 function openSettings() {
   document.getElementById('themeSelect').value = themePref;
   document.getElementById('deviceName').value = deviceInfo.name;
   document.getElementById('deviceHotspot').checked = !!deviceInfo.hotspotEnabled;
+  document.getElementById('deviceWifiSsid').value = deviceInfo.wifiSsid || '';
+  const wifiPassword = document.getElementById('deviceWifiPassword');
+  wifiPassword.value = '';
+  wifiPassword.placeholder = deviceInfo.hasWifiPassword ? tr('unchanged') : '';
   document.getElementById('deviceWebLogin').checked = !!deviceInfo.webLogin;
-  document.getElementById('deviceWebLoginNote').textContent = 'On: the page asks for user ' + (deviceInfo.boardId || 'id') +
-    ' and password ' + defaultLoginPassword() + ' (the same as its own WiFi).';
+  document.getElementById('deviceWebLoginNote').textContent = tr('On: the page asks for user {0} and password {1} (the same as its own WiFi).',
+    deviceInfo.boardId || 'id', defaultLoginPassword());
   const bootFont = document.getElementById('deviceBootFont');
   bootFont.value = deviceInfo.bootFont || 'default';
   if (!bootFont.value) bootFont.value = 'default';   // a font this page does not list
-  // no own login: the default one is shown (board id / creativecoding + id), saved unchanged it stays the default
+  // no own login: the default one is shown (board id / matrix + id), saved unchanged it stays the default
   const ownLogin = deviceInfo.hasPassword;
   document.getElementById('deviceUser').value = ownLogin ? deviceInfo.user : (deviceInfo.boardId || '');
   const password = document.getElementById('devicePassword');
   password.type = ownLogin ? 'password' : 'text';
   password.value = ownLogin ? '' : defaultLoginPassword();
-  password.placeholder = ownLogin ? 'unchanged' : '';
+  password.placeholder = ownLogin ? tr('unchanged') : '';
   document.getElementById('settingsError').textContent = '';
   updateDeviceHost();
   openModal('settingsModal');
@@ -565,7 +572,7 @@ function openSettings() {
 
 function updateDeviceHost() {
   const name = document.getElementById('deviceName').value.trim();
-  document.getElementById('deviceHost').textContent = 'Also the network name of the board: ' + hostnameOf(name) + '.local';
+  document.getElementById('deviceHost').textContent = tr('Also the network name of the board: {0}', hostnameOf(name) + '.local');
 }
 
 async function saveDeviceSettingsFromForm() {
@@ -573,30 +580,37 @@ async function saveDeviceSettingsFromForm() {
   const name = document.getElementById('deviceName').value.trim();
   let user = document.getElementById('deviceUser').value.trim();
   let password = document.getElementById('devicePassword').value;
-  // the default login (board id / creativecoding + id, or empty) = no own login
+  // the default login (board id / matrix + id, or empty) = no own login
   if (!deviceInfo.hasPassword && (user === '' || (user === deviceInfo.boardId && (password === defaultLoginPassword() || password === '')))) {
     user = ''; password = '';
   }
-  if (!name) { error.textContent = 'The name can not be empty.'; return; }
-  if (user && !password && !deviceInfo.hasPassword) { error.textContent = 'Enter a password for the user.'; return; }
-  if (password && password.length < 4) { error.textContent = 'The password needs at least 4 characters.'; return; }
+  if (!name) { error.textContent = tr('The name can not be empty.'); return; }
+  if (user && !password && !deviceInfo.hasPassword) { error.textContent = tr('Enter a password for the user.'); return; }
+  const wifiSsid = document.getElementById('deviceWifiSsid').value.trim();
+  const wifiPassword = document.getElementById('deviceWifiPassword').value;
+  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { error.textContent = tr('The WiFi password needs 8 to 63 characters.'); return; }
+  if (password && password.length < 4) { error.textContent = tr('The password needs at least 4 characters.'); return; }
   const body = { name, hotspotEnabled: document.getElementById('deviceHotspot').checked ? 1 : 0,
     webLogin: document.getElementById('deviceWebLogin').checked ? 1 : 0,
     bootFont: document.getElementById('deviceBootFont').value, user };
   if (user && password) body.password = password;
+  body.wifiSsid = wifiSsid;
+  if (wifiSsid && wifiPassword) body.wifiPassword = wifiPassword;
   const restartNeeded = name !== deviceInfo.name || body.hotspotEnabled !== deviceInfo.hotspotEnabled ||
-    body.webLogin !== deviceInfo.webLogin || user !== (deviceInfo.user || '') || !!body.password;
-  if (restartNeeded && !confirm('Save and restart the board now? Saved drawings stay as they are.')) return;
+    body.webLogin !== deviceInfo.webLogin || user !== (deviceInfo.user || '') || !!body.password ||
+    wifiSsid !== (deviceInfo.wifiSsid || '') || !!body.wifiPassword;
+  if (restartNeeded && !confirm(tr('Save and restart the board now? Saved drawings stay as they are.'))) return;
   await flushChanges();
   let reply;
-  try { reply = await post('/device/save', body); } catch (e) { error.textContent = 'The board did not answer.'; return; }
-  if (!reply.ok) { error.textContent = reply.error || 'Not saved.'; return; }
-  if (reply.restarting === false) { error.textContent = 'Saved.'; deviceInfo.bootFont = body.bootFont; return; }
+  try { reply = await post('/device/save', body); } catch (e) { error.textContent = tr('The board did not answer.'); return; }
+  if (!reply.ok) { error.textContent = reply.error ? tr(reply.error) : tr('Not saved.'); return; }
+  if (reply.restarting === false) { error.textContent = tr('Saved.'); deviceInfo.bootFont = body.bootFont; return; }
   const target = 'http://' + reply.hostname + '.local/';
   document.querySelector('#settingsModal .settings-form').innerHTML =
-    '<h3>Restarting...</h3><p>The board is back in a few seconds' +
-    (reply.hostname !== deviceInfo.hostname ? ' at <a href="' + target + '">' + target + '</a>' : ', reload this page') +
-    (user ? ' (log in with the new password)' : '') + '.</p>';
+    '<h3>' + tr('Restarting...') + '</h3><p>' + (reply.hostname !== deviceInfo.hostname
+      ? tr('The board is back in a few seconds at {0}', '<a href="' + target + '">' + target + '</a>')
+      : tr('The board is back in a few seconds, reload this page')) +
+    (user ? ' ' + tr('(log in with the new password)') : '') + '.</p>';
   if (reply.hostname !== deviceInfo.hostname) setTimeout(() => { location.href = target; }, 9000);
 }
 
@@ -638,11 +652,11 @@ function addSchedulePeriod() {
 function buildPeriodRow(period, index) {
   const row = element('div', 'schedule-window');
   const head = element('div', 'schedule-window-head');
-  head.appendChild(element('span', 'slider-label', schedulePeriods.length > 1 ? 'Period ' + (index + 1) : 'Period'));
+  head.appendChild(element('span', 'slider-label', schedulePeriods.length > 1 ? tr('Period {0}', index + 1) : tr('Period')));
   if (schedulePeriods.length > 1) {
     const remove = element('button', 'btn-sm schedule-remove', '&times;');
     remove.type = 'button';
-    remove.title = 'Remove this period';
+    remove.title = tr('Remove this period');
     remove.onclick = () => { schedulePeriods.splice(index, 1); commitPeriods(true); };
     head.appendChild(remove);
   }
@@ -665,18 +679,18 @@ function buildPeriodRow(period, index) {
     box.checked = Boolean(period.days & (1 << day));
     box.onchange = updateDays;
     dayBoxes.push(box);
-    label.append(box, ' ' + name);
+    label.append(box, ' ' + tr(name));
     days.appendChild(label);
   });
   allBox.onchange = () => { dayBoxes.forEach(box => { box.checked = allBox.checked; }); updateDays(); };
   const allLabel = element('label', 'day-label');
-  allLabel.append(allBox, ' All');
+  allLabel.append(allBox, ' ' + tr('All'));
   days.appendChild(allLabel);
   row.appendChild(days);
 
   for (const [key, text] of [['on', 'On time'], ['off', 'Off time']]) {
     const line = element('div', 'slider-container');
-    line.appendChild(element('span', 'slider-label', text));
+    line.appendChild(element('span', 'slider-label', tr(text)));
     const picker = element('input');
     picker.type = 'time';
     picker.value = period[key];
@@ -697,10 +711,10 @@ function renderSchedulePeriods() {
 }
 
 function syncAgeText(seconds) {
-  if (seconds < 120) return 'just now';
-  if (seconds < 3600) return Math.floor(seconds / 60) + ' min ago';
-  if (seconds < 86400) return Math.floor(seconds / 3600) + ' h ago';
-  return Math.floor(seconds / 86400) + ' days ago';
+  if (seconds < 120) return tr('just now');
+  if (seconds < 3600) return tr('{0} min ago', Math.floor(seconds / 60));
+  if (seconds < 86400) return tr('{0} h ago', Math.floor(seconds / 3600));
+  return tr('{0} days ago', Math.floor(seconds / 86400));
 }
 
 function showScheduleStatus(schedule) {
@@ -708,15 +722,15 @@ function showScheduleStatus(schedule) {
   const status = document.getElementById('scheduleStatus');
   let text, color;
   if (!schedule.clockSet) {
-    text = schedule.hasInternetWifi ? 'Clock not set yet - the schedule waits, the panel stays on.'
-                                    : 'No internet WiFi (setup network) - the clock cannot be set, the panel stays on.';
+    text = tr(schedule.hasInternetWifi ? 'Clock not set yet - the schedule waits, the panel stays on.'
+                                       : 'No internet WiFi (setup network) - the clock cannot be set, the panel stays on.');
     color = 'var(--warn)';
   } else {
     const stale = schedule.clockSyncAge > 86400;
-    text = 'Clock ' + (schedule.deviceTime || '') + ' (synced ' + syncAgeText(schedule.clockSyncAge) + ')';
-    if (stale) text += ' - WiFi seems down, running on the last known time';
-    if (schedule.enabled) text += schedule.isOff ? ' - panel off now' : ' - panel on now';
-    else text += ' - schedule disabled';
+    text = tr('Clock {0} (synced {1})', schedule.deviceTime || '', syncAgeText(schedule.clockSyncAge));
+    if (stale) text += ' - ' + tr('WiFi seems down, running on the last known time');
+    if (schedule.enabled) text += ' - ' + tr(schedule.isOff ? 'panel off now' : 'panel on now');
+    else text += ' - ' + tr('schedule disabled');
     color = stale ? 'var(--warn)' : 'var(--text-secondary)';
   }
   status.textContent = text;
@@ -750,7 +764,7 @@ function setTimezoneValue(timezone, label) {
       select.add(custom);
     }
     custom.value = timezone;
-    custom.textContent = label || 'Custom - ' + timezone;
+    custom.textContent = label || tr('Custom - {0}', timezone);
   }
   select.value = timezone;
 }
@@ -786,17 +800,17 @@ function detectTimezone() {
   const result = document.getElementById('detectTimezoneResult');
   let zone = '';
   try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (error) { zone = ''; }
-  if (!zone) { result.textContent = 'This browser does not tell its timezone.'; return; }
+  if (!zone) { result.textContent = tr('This browser does not tell its timezone.'); return; }
   let timezone = IANA_TO_POSIX[zone];
   if (timezone) {
     setTimezoneValue(timezone);
-    result.textContent = 'Found ' + zone;
+    result.textContent = tr('Found {0}', zone);
   } else {
     const offset = new Date().getTimezoneOffset();   // minutes behind UTC = the POSIX sign
     const hours = Math.floor(Math.abs(offset) / 60), minutes = Math.abs(offset) % 60;
     timezone = 'LOC' + (offset < 0 ? '-' : '') + hours + (minutes ? ':' + String(minutes).padStart(2, '0') : '');
-    setTimezoneValue(timezone, zone + ' (fixed offset, no daylight saving)');
-    result.textContent = 'Found ' + zone + ' - using its current offset, without daylight saving.';
+    setTimezoneValue(timezone, tr('{0} (fixed offset, no daylight saving)', zone));
+    result.textContent = tr('Found {0} - using its current offset, without daylight saving.', zone);
   }
   sendSchedule({ timezone });
 }
@@ -809,8 +823,8 @@ function applyState(state) {
   document.getElementById('ip-display').textContent = deviceInfo.hostname + '.local  ' + state.ip;
   if (state.restartPending) showRebootNote();
   if (state.panelFellBack && !state.restartPending) {   // hub75.ino: the saved panel values did not start
-    document.getElementById('rebootNote').textContent = 'The panels could not start with the saved values (too many panels / too high bit depth for the RAM). ' +
-      'They run with ' + state.panelCountRunning + ' panel(s) and safer values for now. Change the values, press Save settings and reboot.';
+    document.getElementById('rebootNote').textContent = tr('The panels could not start with the saved values (too many panels / too high bit depth for the RAM). ' +
+      'They run with {0} panel(s) and safer values for now. Change the values, press Save settings and reboot.', state.panelCountRunning);
   }
   applySchedule(state.schedule);
   if (typeof PixelEditor !== 'undefined') PixelEditor.applyState(state);   // the Pixels tab (pixel_editor.js)
@@ -1039,7 +1053,7 @@ function endModuleDrag(cancelled) {
 
 function initModuleDrag(group) {
   const heading = group.querySelector(':scope > h2');
-  heading.title = heading.title || 'Click: fold / unfold. Drag: move the module';
+  heading.title = heading.title || tr('Click: fold / unfold. Drag: move the module');
   if (!heading.querySelector(':scope > .module-grip')) heading.appendChild(element('span', 'module-grip'));   // glyph from CSS, keeps textContent clean
   heading.addEventListener('pointerdown', e => {
     if (e.button !== 0 || moduleDrag || e.target.closest('input, button, select, a, label')) return;
@@ -1102,15 +1116,15 @@ function showMotion(motion) {
   const readout = document.getElementById('motionReadout');
   if (!readout || !motion) return;
   const pressed = [motion.buttonUp && 'UP', motion.buttonDown && 'DOWN'].filter(Boolean);
-  const buttons = motion.buttonUp === undefined ? '' : '\nbuttons: ' + (pressed.join(' + ') || 'none pressed');
-  if (!motion.enabled) { readout.textContent = 'Off: UP on the board switches it (the pen) on.' + buttons; return; }
-  if (!motion.found) { readout.textContent = 'No motion sensor found on this board.' + buttons; return; }
-  if (!motion.acceleration) { readout.textContent = 'Starting the sensor...' + buttons; return; }
+  const buttons = motion.buttonUp === undefined ? '' : '\n' + tr('buttons: {0}', pressed.join(' + ') || tr('none pressed'));
+  if (!motion.enabled) { readout.textContent = tr('Off: UP on the board switches it (the pen) on.') + buttons; return; }
+  if (!motion.found) { readout.textContent = tr('No motion sensor found on this board.') + buttons; return; }
+  if (!motion.acceleration) { readout.textContent = tr('Starting the sensor...') + buttons; return; }
   const n = v => (v >= 0 ? ' ' : '') + Number(v).toFixed(1);
   const [x, y, z] = motion.acceleration;
-  let text = 'acceleration x ' + n(x) + '  y ' + n(y) + '  z ' + n(z) + ' m/s2\n' +
-    'tilt x ' + motion.tiltX + '  y ' + motion.tiltY + ' degrees';
-  if (motion.penX !== undefined) text += '\npen x ' + Math.round(motion.penX) + '  y ' + Math.round(motion.penY);
+  let text = tr('acceleration') + ' x ' + n(x) + '  y ' + n(y) + '  z ' + n(z) + ' m/s2\n' +
+    tr('tilt') + ' x ' + motion.tiltX + '  y ' + motion.tiltY + ' ' + tr('degrees');
+  if (motion.penX !== undefined) text += '\n' + tr('pen') + ' x ' + Math.round(motion.penX) + '  y ' + Math.round(motion.penY);
   readout.textContent = text + buttons;
 }
 

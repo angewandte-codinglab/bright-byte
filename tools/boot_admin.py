@@ -8,9 +8,9 @@ firmware's defaults back). "Bake" writes the tuned values and the color list
 into boot_defaults.h; the next flash (tools/flash.py) gives them to every board.
 
 Usage (from the project folder):
-  python3 tools/boot_admin.py                       board at bright.local, page at http://localhost:8075
-  python3 tools/boot_admin.py --host bright3479.local
-  python3 tools/boot_admin.py --host 192.168.8.65 --user 3479 --password creativecoding3479
+  python3 tools/boot_admin.py                       board at matrix.local, page at http://localhost:8075
+  python3 tools/boot_admin.py --host matrix3479.local
+  python3 tools/boot_admin.py --host 192.168.8.65 --user 3479 --password matrix3479
   python3 tools/boot_admin.py --mock                no board: the page uses its built-in mock
 
 Needs firmware with /boot/tune (flash once after this tool came in).
@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default="bright.local", help="the board (name.local or IP)")
+    parser.add_argument("--host", default="matrix.local", help="the board (name.local or IP)")
     parser.add_argument("--user", default="")
     parser.add_argument("--password", default="")
     parser.add_argument("--port", type=int, default=8075)

@@ -8,15 +8,17 @@
      brightness)
 
 Usage (from the project folder):
-  python3 tools/flash.py                      USB, board at bright.local
+  python3 tools/flash.py                      USB, board at matrix.local
   python3 tools/flash.py --port /dev/cu.usbmodem3101
   python3 tools/flash.py --ota --host-ip 192.168.8.70   (your computer's IP, see README)
   python3 tools/flash.py --host 192.168.8.65  --user NAME --password SECRET
   python3 tools/flash.py --restore backups/backup_20261112_1000   only put a backup back
   python3 tools/flash.py --no-backup          the board is new / unreachable
-  python3 tools/flash.py --host bright8776.local --set-boot-color blue   only change the boot color (no restart)
+  python3 tools/flash.py --full-brightness    build without the 50 % ceiling (100 % = panels' real full power)
+  python3 tools/flash.py --lang de           the web page in German (default: English); only that language goes onto the board
+  python3 tools/flash.py --host matrix8776.local --set-boot-color blue   only change the boot color (no restart)
 
-Every flash gives the board a new random name brightNNNN (reachable at brightNNNN.local);
+Every flash gives the board a new random name matrixNNNN (reachable at matrixNNNN.local);
 the ids are kept in tools/board_ids.json so no two of the 10 boards share one
 (--keep-name skips this). With the id the board also gets its boot screen color,
 picked at random before flashing and fixed from then on: white, blue, forest or
@@ -44,8 +46,11 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import build_web_page as page  # noqa: E402  (web_page.h in the language of --lang)
 ENV = "matrixportal_esp32s3"
-DEFAULT_PASSWORD_PREFIX = "creativecoding"   # settings.h: + the board id = its own WiFi and Settings > Web page login
+DEFAULT_PASSWORD_PREFIX = "matrix"   # settings.h: + the board id = its own WiFi and Settings > Web page login
+OLD_DEFAULT_PASSWORD_PREFIX = "creativecoding"   # older firmware: creativecoding + the board id
 OLD_DEFAULT_PASSWORD = "creativecoding1"     # firmware before the id was added to it
 IDS_FILE = ROOT / "tools" / "board_ids.json"   # every id given out so far (never reused)
 BOARD_COUNT = 10
@@ -93,7 +98,7 @@ def mark_flashed(board_id):
             entry["flashed"] = True
     IDS_FILE.write_text(json.dumps(ids, indent=1) + "\n")
     done = sum(entry["flashed"] for entry in ids)
-    print(f"ids given out: {', '.join('bright' + e['id'] + ('' if e['flashed'] else ' (not confirmed)') for e in ids)}")
+    print(f"ids given out: {', '.join('matrix' + e['id'] + ('' if e['flashed'] else ' (not confirmed)') for e in ids)}")
     print(f"{done} of {BOARD_COUNT} boards named so far")
 
 
@@ -107,7 +112,7 @@ def set_boot_color(board, color):
 def rename(board, board_id, boot_color):
     """Last step: the new name changes the network name, so the board restarts under it.
     The boot color goes with it (one save, one restart)."""
-    name = "bright" + board_id
+    name = "matrix" + board_id
     try:
         board.call("/device/save", {"name": name, "bootColor": boot_color})
     except urllib.error.HTTPError as error:
@@ -135,13 +140,14 @@ class Board:
         try:
             return self._call(path, body, timeout)
         except urllib.error.HTTPError as error:
-            # Settings > Web page login: user = the board id (bright3479 -> 3479),
-            # password creativecoding3479 (older firmware: creativecoding1)
+            # Settings > Web page login: user = the board id (matrix3479 -> 3479),
+            # password matrix3479 (older firmware: creativecoding3479, creativecoding1)
             match = re.search(r"(\d+)\.local", self.base)
             if error.code != 401 or self.auth or not match:
                 raise
             board_id = match.group(1)
-            for password in (DEFAULT_PASSWORD_PREFIX + board_id, OLD_DEFAULT_PASSWORD):
+            for password in (DEFAULT_PASSWORD_PREFIX + board_id, OLD_DEFAULT_PASSWORD_PREFIX + board_id,
+                             OLD_DEFAULT_PASSWORD):
                 self.auth = "Basic " + base64.b64encode(f"{board_id}:{password}".encode()).decode()
                 self.password = password
                 try:
@@ -288,19 +294,23 @@ def restore(board, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default="bright.local", help="the board (default bright.local)")
+    parser.add_argument("--host", default="matrix.local", help="the board (default matrix.local)")
     parser.add_argument("--user", default="")
     parser.add_argument("--password", default="")
     parser.add_argument("--port", help="USB port (default: the only /dev/cu.usbmodem*)")
     parser.add_argument("--ota", action="store_true", help="flash over WiFi")
     parser.add_argument("--host-ip", help="with --ota: this computer's IP, as espota.py -I")
     parser.add_argument("--no-backup", action="store_true")
-    parser.add_argument("--keep-name", action="store_true", help="do not give the board a new brightNNNN name")
+    parser.add_argument("--keep-name", action="store_true", help="do not give the board a new matrixNNNN name")
     parser.add_argument("--boot-color", "--board-color", dest="boot_color", choices=BOOT_COLORS + ("mixed",),
                         help="the boot screen color for the new id (default: picked at random)")
     parser.add_argument("--set-boot-color", choices=BOOT_COLORS + ("mixed",),
                         help="only change the boot color of the board at --host, no flashing (no restart, shows at the next boot)")
+    parser.add_argument("--full-brightness", action="store_true",
+                        help="build without the 50 %% hardware ceiling: 100 %% is really the panels' full power (default: 100 %% = half)")
     parser.add_argument("--restore", metavar="FOLDER", help="only put this backup back, no flashing")
+    parser.add_argument("--lang", default=page.DEFAULT_LANG, choices=page.languages(),
+                        help="language of the web page (default %(default)s); web_page.h is written in it before building")
     args = parser.parse_args()
     board = Board(args.host, args.user, args.password)
 
@@ -320,8 +330,13 @@ def main():
             print(f"BACKUP FAILED ({error}). Nothing flashed. Use --no-backup if the board is new.")
             return 1
 
+    page.write_web_page(args.lang)   # web_page.h in the chosen language (only that one goes onto the board)
     command = ["pio", "run", "-e", ENV + ("_ota" if args.ota else ""), "-t", "upload"]
     environment = None
+    if args.full_brightness:
+        import os
+        environment = dict(os.environ, PLATFORMIO_BUILD_FLAGS="-DPANEL_MASTER_CEILING_PERCENT=100")
+        print("building WITHOUT the 50 % brightness ceiling")
     if args.ota:
         command += ["--upload-port", args.host]
         flags = []
@@ -331,7 +346,7 @@ def main():
             flags.append("--auth=" + board.password)
         if flags:
             import os
-            environment = dict(os.environ, PLATFORMIO_UPLOAD_FLAGS=" ".join(flags))
+            environment = dict(environment or os.environ, PLATFORMIO_UPLOAD_FLAGS=" ".join(flags))
     else:
         ports = [args.port] if args.port else glob.glob("/dev/cu.usbmodem*")
         if len(ports) != 1:
@@ -341,7 +356,7 @@ def main():
     boot_color = None if args.keep_name else (args.boot_color or pick_boot_color())
     board_id = None if args.keep_name else new_board_id(boot_color)
     if board_id:
-        print(f"new id for this board: bright{board_id}, boot color {boot_color}")
+        print(f"new id for this board: matrix{board_id}, boot color {boot_color}")
     if subprocess.run(command, cwd=ROOT, env=environment).returncode != 0:
         print(f"FLASHING FAILED. The backup is in {folder}.")
         return 1

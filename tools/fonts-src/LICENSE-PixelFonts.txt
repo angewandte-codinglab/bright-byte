@@ -23,13 +23,3 @@ BSD 2-Clause
 
 SIL OFL 1.1 option of the GNU Unifont dual licence
   GNU Unifont 8x16      Roman Czyborra, Paul Hardy and contributors (https://unifoundry.com), trimmed to Latin-1 + Euro
-
-Creative Commons Attribution-ShareAlike 4.0 (fonts-src/LICENSE-IBM-VileR.txt)
-  PxPlus IBM CGA, PxPlus IBM VGA 9x16
-                        The Ultimate Oldschool PC Font Pack by VileR, https://int10h.org/oldschool-pc-fonts/
-                        Share-alike: the derived bitmaps in src/fonts_more.h stay under CC BY-SA 4.0.
-
-GPL with font exception (http://www.gnu.org/licenses/gpl-faq.html#FontException)
-  Topaz a1200           Topaz is Copyright AmigaInc.; TrueType version Copyright 2009 by dMG of Trueschool and Divine
-                        Stylers (https://github.com/rewtnull/amigafonts)
-                        Embedding the bitmaps in firmware is not clearly covered by the font exception.

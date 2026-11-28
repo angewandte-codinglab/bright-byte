@@ -7,7 +7,7 @@
 
 //   X(key,            default, min,   max)
 #define BOOT_TUNE_FIELDS(X) \
-  X(brightness,        40,      1,     100)   /* % while the boot screen is up */ \
+  X(brightness,        100,     1,     100)   /* % while the boot screen is up */ \
   X(textIntro,         3,       0,     4)     /* the name + status slide in: 0 no, 1 from the left, 2 right, 3 top, 4 bottom */ \
   X(textIntroMs,       2000,    0,     5000)  /* ms the text takes to slide in */ \
   X(textIntroDelayMs,  0,       0,     5000)  /* ms after the boot screen appears */ \
@@ -33,7 +33,7 @@
   X(spinEnd,           8,       0,     30)    /* rad/s added at the end of the fade */ \
   X(fadeGamma,         2.5,     0.5,   5)     /* light = (1 - fade) ^ gamma */ \
   X(dimFloor,          2,       1,     32)    /* lowest hardware step of 256, dither below */ \
-  X(outroBrightness,   90,      1,     100)   /* % at the end of the move */ \
+  X(outroBrightness,   100,     1,     100)   /* % at the end of the move */ \
   X(starGrow,          150,     0,     200)   /* % the star grows during the move */ \
   X(waitingOn,         1,       0,     1)     /* after the outro: "waiting for pixels" pulses on the top panel until a picture arrives */ \
   X(waitingDelayMs,    500,     0,     10000) /* ms black after the outro before it fades in */ \
