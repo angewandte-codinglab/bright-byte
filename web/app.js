@@ -718,7 +718,6 @@ function syncAgeText(seconds) {
 }
 
 function showScheduleStatus(schedule) {
-  document.getElementById('sleepNote').hidden = !(Number(schedule.enabled) === 1 && schedule.isOff);
   const status = document.getElementById('scheduleStatus');
   let text, color;
   if (!schedule.clockSet) {
