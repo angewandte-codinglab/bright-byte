@@ -12,6 +12,7 @@
 #include <Adafruit_Protomatter.h>
 #include <Fonts/TomThumb.h>   // 3x5 letters for the boot status (an IP fits in 64 px)
 #include "settings.h"
+#include "web_page.h"          // BOARD_WAITING_TEXT: the "waiting for pixels" words in the flashed language
 #include "pixel_fonts.h"          // the pixel fonts for Settings > Boot font
 #include "boot_defaults.h"        // the boot screen's timing and colors (tools/boot_admin.py)
 
@@ -132,9 +133,17 @@ static bool bootTuneTouched = false;   // POST /boot/tune since the start (else:
 static int bootBrightnessBase255() { return (int)lroundf(bootTune.brightness * 255 / 100); }
 
 static bool bootScreenOn = false;   // the boot screen is on the panels (the star may move)
-static int bootBrightness255 = 60 * 255 / 100;   // 0 - 255, raised by the outro
+static int bootBrightness255 = 100 * 255 / 100;   // 0 - 255, raised by the outro
 static bool waitingShown = false;   // "waiting for pixels" is on the panels (after the outro)
 static int waitingBrightness255 = 0;   // its pulse, by the hardware dimming
+
+// Hard ceiling of the hardware dimming (power, heat): 100 % on the page's main
+// brightness slider (and on the boot screen) is only this much of what the panels
+// could do. Nothing can go above it.
+// tools/flash.py --full-brightness builds with -DPANEL_MASTER_CEILING_PERCENT=100.
+#ifndef PANEL_MASTER_CEILING_PERCENT
+#define PANEL_MASTER_CEILING_PERCENT 50
+#endif
 
 void updateMasterBrightness() {
   static int applied = -1;
@@ -142,6 +151,7 @@ void updateMasterBrightness() {
   int want = bootScreenOn ? bootBrightness255
            : waitingShown ? waitingBrightness255
                           : (min((int)panelSettings.panelBrightness, 100) * 255 + 50) / 100;
+  want = want * PANEL_MASTER_CEILING_PERCENT / 100;   // hard ceiling: the 100 % of every slider is this much of the hardware
   if (want == applied) return;
   applied = want;
   matrix->setBrightness((uint8_t)applied);
@@ -422,9 +432,9 @@ void updateBootStar() {
 // While booting: the board's name in the top left corner, then up to two
 // short status lines under it in a small font (an IP like 192.168.100.200
 // fits in 60 px). The name is in Settings > Boot font (default: the built-in
-// 5x7, 6 px per letter: bright1234 = 53 px fits a 64 px panel). A name too
+// 5x7, 6 px per letter: matrix1234 = 53 px fits a 64 px panel). A name too
 // wide for the panel goes on two lines, split at its last hyphen or before
-// the digits at its end ("bright" over "1234").
+// the digits at its end ("matrix" over "1234").
 static uint16_t bootColor;
 static void plotBootPixel(int x, int y) { matrix->drawPixel(x, y, bootColor); }
 
@@ -588,7 +598,7 @@ static bool bootWaitingReached = false;   // the outro ran: "waiting for pixels"
    is the panel's hardware dimming on the outro's curve (fadeGamma); below
    dimFloor the pixels drop out by the 8x8 dither pattern. It comes back after
    nothing shown, a font preview or the schedule's off time; the drawing ends it. */
-static const char WAITING_TEXT[] = "waiting for pixels";
+static const char WAITING_TEXT[] = BOARD_WAITING_TEXT;   // en: "waiting for pixels", de: "Warte auf Pixel"
 static unsigned long waitingStartMs = 0;
 static uint32_t waitingNextAt = 0;
 

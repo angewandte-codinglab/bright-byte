@@ -7,8 +7,7 @@
 Classic + signage kits of the bitmap-fonts catalogue (same set as Protest Panel). BDF files are taken as they are;
 outline pixel fonts are rendered ONCE at their native pixel size without any smoothing. Glyphs a font does not have
 are left out (no .notdef boxes). The page enlarges the fonts by whole-number factors, so every pixel stays a
-crisp square. Licenses: tools/fonts-src/LICENSE-*.txt (IBM CGA / VGA are CC BY-SA 4.0, Topaz is GPL with font
-exception: see README).
+crisp square. Licenses: tools/fonts-src/LICENSE-*.txt and THIRD_PARTY_LICENSES.
 """
 import sys
 from pathlib import Path
@@ -34,14 +33,11 @@ PIXEL_FAMILIES = [
     ("fixed9x18b", "9x18B.bdf", "bdf"),                # misc-fixed 9x18 bold (signage)
     ("jacquard12", "Jacquard12-Regular.ttf", 21),      # Jacquard 12 (signage)
     ("tomthumb", "tom-thumb.bdf", "bdf"),              # Tom Thumb 4x6 (classic)
-    ("ibmvga", "PxPlus_IBM_VGA_9x16.ttf", 16),         # IBM VGA 9x16 (classic)
     ("terminus", "ter-u16b.bdf", "bdf"),               # Terminus 16 bold (classic)
     ("fixed6x13", "6x13.bdf", "bdf"),                  # misc-fixed 6x13 (classic, xterm "fixed")
     ("fixed6x13b", "6x13B.bdf", "bdf"),                # misc-fixed 6x13 bold (signage)
     ("fixed7x13b", "7x13B.bdf", "bdf"),                # misc-fixed 7x13 bold (signage)
     ("spleen", "spleen-8x16.bdf", "bdf"),              # Spleen 8x16 (signage)
-    ("ibmcga", "PxPlus_IBM_CGA.ttf", 8),               # IBM CGA 8x8 (signage)
-    ("topaz", "Topaz_a1200.ttf", 16),                  # Amiga Topaz (classic; tall pixels, stored 8x16)
     ("unifont", "unifont-latin1.bdf", "bdf"),          # GNU Unifont 8x16 (classic)
     ("bedstead", "bedstead.c", "bedstead"),            # Bedstead / SAA5050 teletext (classic)
     ("vt323", "VT323-Regular.ttf", 25),                # VT323 (classic, DEC terminal)

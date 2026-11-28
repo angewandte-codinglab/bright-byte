@@ -68,7 +68,7 @@ const unsigned long DITHER_FRAME_MS = 33;   // one "frame" of the dither refresh
 
 struct PanelSettings {
   uint8_t panelCount = 2;               // 1 - 10 panels stacked vertically
-  // The defaults below (for new boards) are the setup of bright1814 on 2026-11-18:
+  // The defaults below (for new boards) are the setup of matrix1814 on 2026-11-18:
   // serpentine, single buffer, dithering off.
   int8_t  panelLayout = -2;             // -2 serpentine (short cables), 2 progressive
   uint8_t bitDepth = 6;                 // 1 - 6; 6 is clean with the patched Protomatter (platformio.ini); saved values are kept
@@ -111,18 +111,22 @@ struct PanelSettings {
 
 /* ---- the device itself (device_settings.ino), in /device.json --------- */
 // name: shown on the page; hostname: the same, as a network name (name.local).
-// Missing in old devices: name "bright", hotspot on, no password.
-// The board's own WiFi is called by its id (bright3479 -> 3479), its password is
-// this + the id (creativecoding3479, defaultPassword() in device_settings.ino);
+// Missing in old devices: name "matrix", hotspot on, no password.
+// The board's own WiFi is called by its id (matrix3479 -> 3479), its password is
+// this + the id (matrix3479, defaultPassword() in device_settings.ino);
 // Settings > Web page login uses the same id / password for the page.
-#define DEFAULT_PASSWORD_PREFIX "creativecoding"
+#define DEFAULT_PASSWORD_PREFIX "matrix"
 
 struct DeviceSettings {
-  char    name[25] = "bright";
-  char    hostname[25] = "bright";
+  char    name[25] = "matrix";
+  char    hostname[25] = "matrix";
   uint8_t hotspotEnabled = 1;           // 1 = open the own network when no known WiFi is found
   char    user[25] = "";                // user + password: the page, the API and OTA ask for them
   char    password[41] = "";            // never sent to the page
+  // the WiFi the board joins (Settings > WiFi network), tried before the ones in secrets.h.
+  // Old files without them: none (empty name), only secrets.h is used.
+  char    wifiSsid[33] = "";            // 1 - 32 characters, empty = none
+  char    wifiPassword[64] = "";        // 8 - 63 characters, empty = an open network; never sent to the page
   // the look of the web page (Settings > Theme), 100 = the theme as it is
   uint8_t uiBrightness = 100;           // 50 - 150 %
   uint8_t uiContrast = 100;             // 50 - 150 %
@@ -286,7 +290,9 @@ const uint16_t STREAM_PORT = 81;
 void startPixelStream();                   // setupWebServer()
 void pixelStreamToJson(JsonObject out);    // /state: port + token (nothing when it did not start)
 uint32_t pixelStreamStackLeft();           // [CORES]: the least stack its task had left (0 = no frame yet)
-bool loginActive();                        // device_settings.ino
+bool loginActive();                        // device_settings.ino: a login is set
+bool loginRequired();                      // device_settings.ino: ... and asked for now (only on the own WiFi)
+bool wifiHotspotIsOn();                    // wifi_setup.ino
 
 // pixel_playback.ino: the board plays the steps of a drawing by itself (also without WiFi)
 bool startPixelPlayback(int index);        // the steps of /drawings/<index>.json when it says "auto"

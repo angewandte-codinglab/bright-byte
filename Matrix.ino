@@ -102,7 +102,7 @@ void setup() {
   loadDeviceSettings();     // name, hotspot, password
   loadScheduleSettings();
   setupHub75();
-  showWifiSearch();   // "looking for wifi", the board's name (bright / 1234) from the first moment
+  showWifiSearch();   // "looking for wifi", the board's name (matrix / 1234) from the first moment
   loadLastContentAtStartup();   // the drawing shown last (last_content.ino)
 
   setupWifi();

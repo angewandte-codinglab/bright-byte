@@ -22,7 +22,7 @@
      POST /schedule           change the on/off schedule (only the keys you send),
                               GET /state has it under "schedule"
      GET  /device             name, hotspot on/off, user (never the password)
-     POST /device/save        {"name","hotspotEnabled","webLogin","bootFont","bootColor","user","password"}; restarts only
+     POST /device/save        {"name","hotspotEnabled","webLogin","bootFont","bootColor","user","password","wifiSsid","wifiPassword"}; restarts only
                               when name, own network or login changed (reply "restarting")
                               (bootColor: white, blue, forest, gold or mixed; tools/flash.py sets it with the new id)
      POST /device/bootpreview {"bootFont"}: the boot screen with that font on the panels for 3 s, not saved
@@ -133,6 +133,8 @@ static void handleDevice() {
   doc["hotspotEnabled"] = deviceSettings.hotspotEnabled;
   doc["user"] = deviceSettings.user;
   doc["hasPassword"] = deviceHasPassword();
+  doc["wifiSsid"] = deviceSettings.wifiSsid;
+  doc["hasWifiPassword"] = deviceSettings.wifiPassword[0] != 0;
   doc["uiBrightness"] = deviceSettings.uiBrightness;
   doc["uiContrast"] = deviceSettings.uiContrast;
   doc["uiSaturation"] = deviceSettings.uiSaturation;
@@ -233,13 +235,28 @@ static void handleDeviceSave() {
     strlcpy(next.password, password.c_str(), sizeof(next.password));
   }
   if (next.user[0] && !next.password[0]) { sendError("password missing"); return; }
+  // the WiFi to join: an empty name removes it (and its password), a missing "wifiPassword" keeps it
+  if (!doc["wifiSsid"].isNull()) {
+    String ssid = String(doc["wifiSsid"] | "");
+    if (ssid.length() > 32) { sendError("wifiSsid: at most 32 characters"); return; }
+    if (ssid != deviceSettings.wifiSsid) next.wifiPassword[0] = 0;   // another network: the old password does not belong to it
+    strlcpy(next.wifiSsid, ssid.c_str(), sizeof(next.wifiSsid));
+    if (ssid.length() == 0) next.wifiPassword[0] = 0;
+  }
+  if (!doc["wifiPassword"].isNull() && next.wifiSsid[0]) {
+    String wifiPassword = String(doc["wifiPassword"] | "");
+    if (wifiPassword.length() != 0 && (wifiPassword.length() < 8 || wifiPassword.length() > 63)) { sendError("wifiPassword: 8 to 63 characters"); return; }
+    strlcpy(next.wifiPassword, wifiPassword.c_str(), sizeof(next.wifiPassword));
+  }
   // only the name, the own network and the login apply after a restart; the boot
   // font and the boot color are just saved (they show at the next boot anyway)
   bool restart = strcmp(next.name, deviceSettings.name) != 0
               || next.hotspotEnabled != deviceSettings.hotspotEnabled
               || next.webLogin != deviceSettings.webLogin
               || strcmp(next.user, deviceSettings.user) != 0
-              || strcmp(next.password, deviceSettings.password) != 0;
+              || strcmp(next.password, deviceSettings.password) != 0
+              || strcmp(next.wifiSsid, deviceSettings.wifiSsid) != 0
+              || strcmp(next.wifiPassword, deviceSettings.wifiPassword) != 0;
   deviceSettings = next;
   makeHostname(deviceSettings.name, deviceSettings.hostname, sizeof(deviceSettings.hostname));
   saveDeviceSettings();
@@ -344,9 +361,10 @@ static void handleDrawingDelete() {
 
 /* ---- setup ---- */
 
-// Every request asks for the login (when one is set, see loginActive()).
+// Every request on the board's own WiFi asks for the login (when one is set, see
+// loginRequired()); on a known WiFi nothing is asked.
 static bool allowed() {
-  if (!loginActive() || server.authenticate(loginUser().c_str(), loginPassword().c_str())) return true;
+  if (!loginRequired() || server.authenticate(loginUser().c_str(), loginPassword().c_str())) return true;
   server.requestAuthentication(BASIC_AUTH, "bright-byte");
   return false;
 }

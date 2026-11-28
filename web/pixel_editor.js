@@ -1375,7 +1375,7 @@ const PixelEditor = (() => {
     if (!selection) return false;
     commitFloating();
     clipboard = { pix: copyRect(activeLayer().data, selection), x: selection.x, y: selection.y, w: selection.w, h: selection.h };
-    status('Copied ' + selection.w + ' x ' + selection.h + ' pixels.');
+    status(tr('Copied {0} x {1} pixels.', selection.w, selection.h));
     return true;
   }
 
@@ -1390,7 +1390,7 @@ const PixelEditor = (() => {
   function cutSelection() {
     if (!copySelection()) { status('Select a rectangle first (Select / cut tool), then cut.'); return; }
     clearSelection();
-    status('Cut ' + clipboard.w + ' x ' + clipboard.h + ' pixels: Paste puts them back, the Move tool moves them.');
+    status(tr('Cut {0} x {1} pixels: Paste puts them back, the Move tool moves them.', clipboard.w, clipboard.h));
   }
 
   function paste(toNewLayer) {
@@ -1680,10 +1680,10 @@ const PixelEditor = (() => {
 
   /* ---------------- layers ---------------- */
   function addLayer() {
-    if (layers.length >= MAX_LAYERS) { status('At most ' + MAX_LAYERS + ' layers.'); return false; }
+    if (layers.length >= MAX_LAYERS) { status(tr('At most {0} layers.', MAX_LAYERS)); return false; }
     commitFloating();
     pushUndo('Add layer');
-    layers.splice(active + 1, 0, makeLayer('Layer ' + nextLayerId));
+    layers.splice(active + 1, 0, makeLayer(tr('Layer {0}', nextLayerId)));
     active++;
     changedAll();
     renderLayers();
@@ -1691,7 +1691,7 @@ const PixelEditor = (() => {
   }
 
   function duplicateLayer() {
-    if (layers.length >= MAX_LAYERS) { status('At most ' + MAX_LAYERS + ' layers.'); return; }
+    if (layers.length >= MAX_LAYERS) { status(tr('At most {0} layers.', MAX_LAYERS)); return; }
     commitFloating();
     pushUndo('Duplicate layer');
     const from = activeLayer();
@@ -1731,7 +1731,7 @@ const PixelEditor = (() => {
     commitFloating();
     const layer = activeLayer();
     if (!layer) return;
-    if (layers.length >= MAX_LAYERS) { status('At most ' + MAX_LAYERS + ' layers.'); return; }
+    if (layers.length >= MAX_LAYERS) { status(tr('At most {0} layers.', MAX_LAYERS)); return; }
     const found = stepsOfLayer(layer, opts.lastSeconds);
     if (!found.length) { status('Nothing was drawn on this layer lately.'); return; }
     const now = layer.data, first = found[0].before;
@@ -1756,14 +1756,14 @@ const PixelEditor = (() => {
     if (!count) { status('The last steps only erased pixels: nothing to move.'); return; }
     pushUndo('Last steps to a layer');
     layer.data = kept;
-    const buffer = makeLayer(layer.name + ' (last)', moved);
+    const buffer = makeLayer(tr('{0} (last)', layer.name), moved);
     buffer.steps = { from: layer.id, list: steps };
     layers.splice(active + 1, 0, buffer);
     active++;
     changedAll();
     renderLayers();
-    status(steps.length + (steps.length === 1 ? ' step' : ' steps') + ' (' + count + ' pixels) on a layer of their own now. '
-      + (steps.length > 1 ? 'Ctrl + Shift + Z takes away the oldest one.' : ''));
+    status(tr(steps.length === 1 ? '{0} step ({1} pixels) on a layer of their own now.' : '{0} steps ({1} pixels) on a layer of their own now.', steps.length, count)
+      + (steps.length > 1 ? ' ' + tr('Ctrl + Shift + Z takes away the oldest one.') : ''));
   }
 
   // Ctrl + Shift + Z on a "last" layer: the oldest step still on it goes away
@@ -1795,15 +1795,15 @@ const PixelEditor = (() => {
     layer.steps = { from: info.from, list: rest };
     changedAll();
     renderLayers();
-    const where = source ? 'back on "' + source.name + '"' : opts.lastRemove === 'back' ? 'deleted (its layer is gone)' : 'deleted';
-    status('The oldest step is ' + where + ' (' + gone + ' pixels). ' + (rest.length ? rest.length + ' left on this layer.' : 'No more steps on this layer.'));
+    const where = source ? tr('back on "{0}"', source.name) : tr(opts.lastRemove === 'back' ? 'deleted (its layer is gone)' : 'deleted');
+    status(tr('The oldest step is {0} ({1} pixels).', where, gone) + ' ' + (rest.length ? tr('{0} left on this layer.', rest.length) : tr('No more steps on this layer.')));
     return true;
   }
 
   function deleteLayer() {
     commitFloating();
     pushUndo('Delete layer');
-    if (layers.length === 1) { layers[0] = makeLayer('Layer ' + nextLayerId); }
+    if (layers.length === 1) { layers[0] = makeLayer(tr('Layer {0}', nextLayerId)); }
     else { layers.splice(active, 1); active = clamp(active, 0, layers.length - 1); }
     changedAll();
     renderLayers();
@@ -1917,7 +1917,7 @@ const PixelEditor = (() => {
     box.addEventListener('dblclick', e => e.stopPropagation());
     const nameRow = element('div', 'dropdown-container');
     const nameLabel = element('span', 'slider-label');
-    nameLabel.textContent = 'Name';
+    nameLabel.textContent = tr('Name');
     const nameInput = document.createElement('input');
     nameInput.type = 'text'; nameInput.maxLength = 40; nameInput.value = layer.name; nameInput.spellcheck = false;
     nameInput.addEventListener('change', () => {
@@ -1934,17 +1934,17 @@ const PixelEditor = (() => {
 
     const a = Object.assign({}, NEUTRAL_ADJUST, layer.adjust);
     const onRow = element('label', 'px-check px-option-check');
-    onRow.title = 'All image settings of this layer on / off at once (the values stay)';
+    onRow.title = tr('All image settings of this layer on / off at once (the values stay)');
     const on = document.createElement('input');
     on.type = 'checkbox'; on.checked = a.on;
     on.addEventListener('change', () => setAdjust(layer, { on: on.checked }, true));
-    onRow.append(on, document.createTextNode(' image settings'));
+    onRow.append(on, document.createTextNode(' ' + tr('image settings')));
     box.appendChild(onRow);
 
     const slider = (key, label, format) => {
       const row = element('div', 'slider-container');
       const name = element('span', 'slider-label');
-      name.textContent = label;
+      name.textContent = tr(label);
       const input = document.createElement('input');
       input.type = 'range'; input.min = ADJUST_RANGES[key][0]; input.max = ADJUST_RANGES[key][1]; input.value = a[key];
       const value = element('span', 'slider-value');
@@ -1953,7 +1953,7 @@ const PixelEditor = (() => {
       input.addEventListener('change', () => { adjustUndoFor = null; renderLayers(); });
       // double click on a slider: back to neutral
       input.addEventListener('dblclick', () => { input.value = NEUTRAL_ADJUST[key]; value.textContent = format(NEUTRAL_ADJUST[key]); setAdjust(layer, { [key]: NEUTRAL_ADJUST[key] }, true); });
-      input.title = 'Double click: back to ' + format(NEUTRAL_ADJUST[key]);
+      input.title = tr('Double click: back to {0}', format(NEUTRAL_ADJUST[key]));
       row.append(name, input, value);
       box.appendChild(row);
     };
@@ -1966,7 +1966,7 @@ const PixelEditor = (() => {
     const inv = document.createElement('input');
     inv.type = 'checkbox'; inv.checked = a.invert;
     inv.addEventListener('change', () => { on.checked = true; setAdjust(layer, { invert: inv.checked, on: true }, true); });
-    invRow.append(inv, document.createTextNode(' invert'));
+    invRow.append(inv, document.createTextNode(' ' + tr('invert')));
     box.appendChild(invRow);
     box.appendChild(buttonRow([
       ['reset', 'All image settings of this layer back to neutral', () => setAdjust(layer, Object.assign({}, NEUTRAL_ADJUST), true), adjustIsNeutral(a)],
@@ -1984,12 +1984,12 @@ const PixelEditor = (() => {
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', i === active ? 'true' : 'false');
       const grip = element('span', 'px-grip', '&#8942;&#8942;');
-      grip.title = 'Drag to move the layer up or down';
+      grip.title = tr('Drag to move the layer up or down');
       grip.addEventListener('pointerdown', e => startLayerDrag(e, i));
       grip.addEventListener('click', e => e.stopPropagation());
       const eye = element('button', 'px-eye', layer.visible ? '&#9673;' : '&#9675;');
       eye.type = 'button';
-      eye.title = layer.visible ? 'Hide the layer' : 'Show the layer';
+      eye.title = tr(layer.visible ? 'Hide the layer' : 'Show the layer');
       eye.setAttribute('aria-label', eye.title);
       eye.addEventListener('click', e => {
         e.stopPropagation();
@@ -2005,13 +2005,13 @@ const PixelEditor = (() => {
       thumb.style.aspectRatio = W + ' / ' + H;
       const name = element('span', 'px-layer-name');
       name.textContent = layer.name;
-      name.title = 'Double click: rename';
+      name.title = tr('Double click: rename');
       const info = element('span', 'px-layer-info');
       info.textContent = (layer.opacity < 100 ? layer.opacity + '%' : '');
       // the quick on/off box of the image settings (only when the layer has some)
       const fx = element('label', 'px-layer-fx');
       if (layer.adjust && !adjustIsNeutral(layer.adjust)) {
-        fx.title = 'Image settings of this layer on / off (double click the layer to change them)';
+        fx.title = tr('Image settings of this layer on / off (double click the layer to change them)');
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = layer.adjust.on;
@@ -2061,7 +2061,7 @@ const PixelEditor = (() => {
     const b = element('button', 'px-swatch');
     b.type = 'button';
     b.style.background = hex;
-    b.title = (title ? title + ' ' : '') + hex + ' (right click: back color)';
+    b.title = (title ? title + ' ' : '') + hex + ' ' + tr('(right click: back color)');
     b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => { front = fromHex(hex); showColors(); });
     b.addEventListener('contextmenu', e => { e.preventDefault(); back = fromHex(hex); showColors(); });
@@ -2072,13 +2072,13 @@ const PixelEditor = (() => {
   function renderPalette() {
     const box = $('pxPalette');
     box.textContent = '';
-    BASE_PALETTE.forEach((hex, i) => box.appendChild(swatch(hex, i < 10 ? 'key ' + ((i + 1) % 10) + ':' : '')));
+    BASE_PALETTE.forEach((hex, i) => box.appendChild(swatch(hex, i < 10 ? tr('key {0}:', (i + 1) % 10) : '')));
   }
 
   function renderRecent() {
     const box = $('pxRecent');
     box.textContent = '';
-    for (const hex of recentColors) box.appendChild(swatch(hex, 'used:'));
+    for (const hex of recentColors) box.appendChild(swatch(hex, tr('used:')));
   }
 
   /* ---------------- tools and their options ---------------- */
@@ -2088,11 +2088,11 @@ const PixelEditor = (() => {
       const b = element('button', 'px-tool');
       b.type = 'button';
       b.dataset.tool = t.id;
-      b.title = t.hint + ' (' + t.key.toUpperCase() + ')';
-      b.setAttribute('aria-label', t.name);
+      b.title = tr(t.hint) + ' (' + t.key.toUpperCase() + ')';
+      b.setAttribute('aria-label', tr(t.name));
       const glyph = element('span', 'px-tool-glyph', iconSvg(t.icon));
       const label = element('span', 'px-tool-label');
-      label.textContent = t.name;
+      label.textContent = tr(t.name);
       b.append(glyph, label);
       b.addEventListener('click', () => setTool(t.id));
       box.appendChild(b);
@@ -2108,7 +2108,7 @@ const PixelEditor = (() => {
       b.classList.toggle('active', b.dataset.tool === id);
       b.setAttribute('aria-pressed', b.dataset.tool === id ? 'true' : 'false');
     }
-    $('pxToolName').textContent = TOOLS.find(t => t.id === id).name;
+    $('pxToolName').textContent = tr(TOOLS.find(t => t.id === id).name);
     canvas.dataset.tool = id;
     showOptions();
     queueRender();
@@ -2118,7 +2118,7 @@ const PixelEditor = (() => {
   function rangeOption(key, label, min, max, step, format) {
     const row = element('div', 'slider-container');
     const name = element('span', 'slider-label');
-    name.textContent = label;
+    name.textContent = tr(label);
     const input = document.createElement('input');
     input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = opts[key];
     const value = element('span', 'slider-value');
@@ -2142,17 +2142,17 @@ const PixelEditor = (() => {
       if (key === 'gradDither' && tool === 'text') updateText();
       if (floating && (key === 'wrap' || key === 'rotateSmooth')) applyFloating();   // lifted pixels: drawn again with it
     });
-    row.append(input, document.createTextNode(' ' + label));
-    if (title) row.title = title;
+    row.append(input, document.createTextNode(' ' + tr(label)));
+    if (title) row.title = tr(title);
     return row;
   }
 
   function selectOption(key, label, choices) {
     const row = element('div', 'dropdown-container');
     const name = element('span', 'slider-label');
-    name.textContent = label;
+    name.textContent = tr(label);
     const select = document.createElement('select');
-    for (const [value, text] of choices) select.add(new Option(text, value));
+    for (const [value, text] of choices) select.add(new Option(tr(text), value));
     select.value = opts[key];
     select.addEventListener('change', () => { if (key === 'paint') return; opts[key] = select.value; queueRender(); saveOptions(); optionChanged(key); });
     row.append(name, select);
@@ -2164,8 +2164,8 @@ const PixelEditor = (() => {
     for (const [label, title, action, disabled] of buttons) {
       const b = element('button', 'btn-io btn-sm');
       b.type = 'button';
-      b.textContent = label;
-      b.title = title;
+      b.textContent = tr(label);
+      b.title = tr(title);
       b.disabled = !!disabled;
       b.addEventListener('click', action);
       row.appendChild(b);
@@ -2175,7 +2175,7 @@ const PixelEditor = (() => {
 
   function note(text) {
     const p = element('p', 'px-option-note');
-    p.textContent = text;
+    p.textContent = tr(text);
     return p;
   }
 
@@ -2209,7 +2209,7 @@ const PixelEditor = (() => {
           if (tool !== 'spray') box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
             ['diamond', 'Diamond'], ['angle', 'Angle (around)']]));
           box.appendChild(selectOption('gradTo', 'To', [['back', 'the other color'], ['transparent', 'nothing (see through)']]));
-          box.appendChild(rangeOption('gradSteps', 'Steps', 1, 16, 1, v => v < 2 ? 'smooth' : v + ' colors'));
+          box.appendChild(rangeOption('gradSteps', 'Steps', 1, 16, 1, v => v < 2 ? tr('smooth') : tr('{0} colors', v)));
           if (opts.gradSteps >= 2) box.appendChild(checkOption('gradDither', 'dither between the steps', 'A pattern of pixels where one step goes over into the next'));
         }
       } else if (key === 'shape') box.appendChild(selectOption('shape', 'Shape', [['square', 'Square'], ['round', 'Round']]));
@@ -2218,14 +2218,14 @@ const PixelEditor = (() => {
       else if (key === 'tolerance') box.appendChild(rangeOption('tolerance', 'Tolerance', 0, 100, 1, v => v + '%'));
       else if (key === 'contiguous') box.appendChild(checkOption('contiguous', 'only connected pixels', 'Off: every pixel of that color in the layer'));
       else if (key === 'sampleAll') box.appendChild(checkOption('sampleAll', 'look at all layers', 'The edges of the area come from the whole picture; it is filled on this layer'));
-      else if (key === 'fillDensity') box.appendChild(rangeOption('fillDensity', 'Dither', 1, 16, 1, v => v >= 16 ? 'solid' : Math.round(v / 16 * 100) + '%'));
+      else if (key === 'fillDensity') box.appendChild(rangeOption('fillDensity', 'Dither', 1, 16, 1, v => v >= 16 ? tr('solid') : Math.round(v / 16 * 100) + '%'));
       else if (key === 'fillRestBack') {
         if (opts.fillDensity < 16) box.appendChild(checkOption('fillRestBack', 'the gaps get the other color', 'Off: the pixels between the dots stay as they are'));
       } else if (key === 'gradType') {
         box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
           ['diamond', 'Diamond'], ['angle', 'Angle (around)']]));
       } else if (key === 'gradTo') box.appendChild(selectOption('gradTo', 'To', [['back', 'the other color'], ['transparent', 'nothing (see through)']]));
-      else if (key === 'gradSteps') box.appendChild(rangeOption('gradSteps', 'Steps', 1, 16, 1, v => v < 2 ? 'smooth' : v + ' colors'));
+      else if (key === 'gradSteps') box.appendChild(rangeOption('gradSteps', 'Steps', 1, 16, 1, v => v < 2 ? tr('smooth') : tr('{0} colors', v)));
       else if (key === 'gradDither') {
         if (opts.gradSteps >= 2) box.appendChild(checkOption('gradDither', 'dither between the steps', 'A pattern of pixels where one step goes over into the next'));
       } else if (key === 'strength') box.appendChild(rangeOption('strength', 'Strength', 10, 100, 5, v => v + '%'));
@@ -2242,7 +2242,7 @@ const PixelEditor = (() => {
         area.rows = 2;
         area.value = opts.textValue;
         area.spellcheck = false;
-        area.title = 'Enter: a new line';
+        area.title = tr('Enter: a new line');
         area.addEventListener('input', () => { opts.textValue = area.value; saveOptions(); updateText(); });
         box.appendChild(area);
       } else if (key === 'textFont') {
@@ -2266,15 +2266,15 @@ const PixelEditor = (() => {
       } else if (key === 'scaleActions') {
         const r = floating || selection;
         box.appendChild(note(r
-          ? 'Scaling ' + (r.whole ? 'the whole layer' : r.w + ' x ' + r.h + ' pixels') + '. Drag on the picture: right / down = bigger, Shift keeps the proportions. Enter applies.'
+          ? tr('Scaling {0}. Drag on the picture: right / down = bigger, Shift keeps the proportions. Enter applies.', r.whole ? tr('the whole layer') : tr('{0} x {1} pixels', r.w, r.h))
           : 'Drag a rectangle over the picture, then drag again to scale it. Without a selection the buttons scale the whole layer.'));
         const row = element('div', 'slider-container');
         const name = element('span', 'slider-label');
-        name.textContent = 'Size';
+        name.textContent = tr('Size');
         const size = element('span', 'px-scale-size');
         const field = (id, title) => {
           const input = document.createElement('input');
-          input.type = 'number'; input.min = 1; input.max = 2048; input.id = id; input.title = title;
+          input.type = 'number'; input.min = 1; input.max = 2048; input.id = id; input.title = tr(title);
           input.className = 'px-scale-field';
           input.addEventListener('change', () => {
             const w = Number($('pxScaleW').value), h = Number($('pxScaleH').value);
@@ -2300,18 +2300,18 @@ const PixelEditor = (() => {
         ]));
         showScaleSize();
       } else if (key === 'rotateActions') {
-        const target = floating ? (floating.whole ? 'the whole layer' : floating.w + ' x ' + floating.h + ' pixels')
-          : selection ? selection.w + ' x ' + selection.h + ' pixels' : null;
+        const target = floating ? (floating.whole ? tr('the whole layer') : tr('{0} x {1} pixels', floating.w, floating.h))
+          : selection ? tr('{0} x {1} pixels', selection.w, selection.h) : null;
         box.appendChild(note(target
-          ? 'Turning ' + target + '. Drag on the picture to turn, Shift: 15 degree steps, arrow keys: 1 degree. Enter applies.'
+          ? tr('Turning {0}. Drag on the picture to turn, Shift: 15 degree steps, arrow keys: 1 degree. Enter applies.', target)
           : 'Drag a rectangle over the picture, then drag again to turn it. Without a selection the buttons turn the whole layer.'));
         const row = element('div', 'slider-container');
         const name = element('span', 'slider-label');
-        name.textContent = 'Angle';
+        name.textContent = tr('Angle');
         const input = document.createElement('input');
         input.type = 'range'; input.min = -180; input.max = 180; input.step = 1; input.id = 'pxRotateAngle';
         input.value = floating ? floating.angle : 0;
-        input.title = 'Clockwise, in degrees';
+        input.title = tr('Clockwise, in degrees');
         const value = element('span', 'slider-value');
         value.id = 'pxRotateAngleValue';
         input.addEventListener('input', () => turnTo(Number(input.value)));
@@ -2332,7 +2332,7 @@ const PixelEditor = (() => {
       }
       else if (key === 'pickerNote') box.appendChild(note('Click: front color, right click: back color. Alt + click does it with every tool.'));
       else if (key === 'selectActions') {
-        box.appendChild(note(selection ? 'Selected: ' + selection.w + ' x ' + selection.h + ' at ' + selection.x + ', ' + selection.y : 'Drag a rectangle over the picture.'));
+        box.appendChild(note(selection ? tr('Selected: {0} x {1} at {2}, {3}', selection.w, selection.h, selection.x, selection.y) : 'Drag a rectangle over the picture.'));
         box.appendChild(buttonRow([
           ['cut', 'Cut (Ctrl + X)', cutSelection, !selection],
           ['copy', 'Copy (Ctrl + C)', copySelection, !selection],
@@ -2540,7 +2540,7 @@ const PixelEditor = (() => {
 
   function newDrawing() {
     stepFrames = [];
-    layers = [makeLayer('Layer 1')];
+    layers = [makeLayer(tr('Layer {0}', 1))];
     active = 0;
     selection = null;
     floating = null;
@@ -2625,12 +2625,12 @@ const PixelEditor = (() => {
     const label = $('pxFileName');
     if (!label) return;
     const dirty = isDirty() && (fileName || layers.some(l => l.data.some(v => v)));
-    label.textContent = (fileName || 'untitled') + (dirty ? ' *' : '');
+    label.textContent = (fileName || tr('untitled')) + (dirty ? ' *' : '');
     label.classList.toggle('file-dirty', !!dirty);
-    label.title = dirty ? 'Changes not saved on the board (the drawing is kept in this browser)' : '';
+    label.title = dirty ? tr('Changes not saved on the board (the drawing is kept in this browser)') : '';
     const del = $('pxDelete');
     del.disabled = !fileOnBoard;
-    del.title = fileOnBoard ? 'Delete "' + fileName + '" from the board' : 'Open a drawing saved on the board to delete it';
+    del.title = fileOnBoard ? tr('Delete "{0}" from the board', fileName) : tr('Open a drawing saved on the board to delete it');
   }
 
   async function fetchDrawings() {
@@ -2642,30 +2642,30 @@ const PixelEditor = (() => {
   function renderOpenMenu() {
     const menu = $('pxOpen');
     menu.innerHTML = '';
-    menu.add(new Option('Open...', ''));
-    if (!boardDrawings.length) { menu.add(new Option('(no drawings on the board yet)', '')); menu.options[1].disabled = true; return; }
+    menu.add(new Option(tr('Open...'), ''));
+    if (!boardDrawings.length) { menu.add(new Option(tr('(no drawings on the board yet)'), '')); menu.options[1].disabled = true; return; }
     const group = document.createElement('optgroup');
-    group.label = 'Saved on the board';
+    group.label = tr('Saved on the board');
     for (const d of boardDrawings) group.appendChild(new Option(d.name, String(d.index)));
     menu.appendChild(group);
   }
 
   function confirmDiscard() {
     if (!isDirty() || !layers.some(l => l.data.some(v => v))) return true;
-    return confirm('"' + (fileName || 'untitled') + '" has changes that are not saved on the board. Replace it anyway? (Undo brings it back.)');
+    return confirm(tr('"{0}" has changes that are not saved on the board. Replace it anyway? (Undo brings it back.)', fileName || tr('untitled')));
   }
 
   async function openFromBoard(index) {
     if (!confirmDiscard()) return;
     let doc;
     try { doc = await get('/drawing?index=' + index); } catch (e) { return; }
-    if (doc && doc.ok === false) { alert(doc.error); fetchDrawings(); return; }
+    if (doc && doc.ok === false) { alert(tr(doc.error)); fetchDrawings(); return; }
     const stepsBefore = stepFrames;
     pushUndo('Open from board');
-    if (!drawingFromObject(doc)) { undoStack.pop(); alert('This file is no drawing of the pixel editor.'); return; }
+    if (!drawingFromObject(doc)) { undoStack.pop(); alert(tr('This file is no drawing of the pixel editor.')); return; }
     markDrawingStart(stepsBefore);
-    setFile(doc.name || 'Untitled', true);
-    status('Opened "' + (doc.name || 'Untitled') + '" from the board.');
+    setFile(doc.name || tr('Untitled'), true);
+    status(tr('Opened "{0}" from the board.', doc.name || tr('Untitled')));
   }
 
   // the same limit as MAX_DRAWING_BYTES in settings.h (one drawing saved on the board)
@@ -2673,10 +2673,11 @@ const PixelEditor = (() => {
 
   // saving went wrong: say so where it is seen, and offer the file instead
   function saveFailed(reason) {
-    status('Not saved: ' + reason);
+    reason = tr(reason);
+    status(tr('Not saved: {0}', reason));
     $('pxStatus').classList.add('px-warning');
     showSaveNote('NOT saved', true);
-    if (confirm('The drawing was NOT saved on the board:\n' + reason + '\n\nDownload it as a file (.json) instead, so nothing is lost?')) download('project');
+    if (confirm(tr('The drawing was NOT saved on the board:\n{0}\n\nDownload it as a file (.json) instead, so nothing is lost?', reason))) download('project');
     return false;
   }
 
@@ -2684,18 +2685,18 @@ const PixelEditor = (() => {
     commitFloating();
     const text = drawingToText(name);
     if (text.length > MAX_DRAWING_BYTES) {
-      return saveFailed('it is too big for the board (' + Math.ceil(text.length / 1024) + ' KB, at most '
-        + Math.floor(MAX_DRAWING_BYTES / 1024) + ' KB). Fewer layers or fewer colors make it smaller.');
+      return saveFailed(tr('it is too big for the board ({0} KB, at most {1} KB). Fewer layers or fewer colors make it smaller.',
+        Math.ceil(text.length / 1024), Math.floor(MAX_DRAWING_BYTES / 1024)));
     }
     let reply;
     try { reply = await request('/drawing/save', { method: 'POST', body: text }); }
     catch (e) {
-      return saveFailed(e.name === 'AbortError' ? 'the board did not answer in time.'
-        : /^HTTP /.test(e.message) ? 'the board answered with an error (' + e.message.slice(5) + ').' : 'no connection to the board.');
+      return saveFailed(e.name === 'AbortError' ? tr('the board did not answer in time.')
+        : /^HTTP /.test(e.message) ? tr('the board answered with an error ({0}).', e.message.slice(5)) : tr('no connection to the board.'));
     }
     if (!reply || !reply.ok) return saveFailed((reply && reply.error) || 'the board did not say why.');
     $('pxStatus').classList.remove('px-warning');
-    status('Saved "' + name + '" on the board.');
+    status(tr('Saved "{0}" on the board.', name));
     await fetchDrawings();
     setFile(name, true);
     showSaveNote('saved on the board');
@@ -2705,21 +2706,21 @@ const PixelEditor = (() => {
   async function save() {
     if (!fileName) return saveAs();
     if (!fileOnBoard && boardDrawings.some(d => d.name === fileName)
-        && !confirm('A drawing "' + fileName + '" is already on the board. Replace it?')) return false;
+        && !confirm(tr('A drawing "{0}" is already on the board. Replace it?', fileName))) return false;
     return saveToBoard(fileName);
   }
 
   async function saveAs() {
-    const name = (prompt('Save on the board as:', fileName || 'Drawing ' + (boardDrawings.length + 1)) || '').trim().slice(0, 40);
+    const name = (prompt(tr('Save on the board as:'), fileName || tr('Drawing {0}', boardDrawings.length + 1)) || '').trim().slice(0, 40);
     if (!name) return false;
     if (!(fileOnBoard && name === fileName) && boardDrawings.some(d => d.name === name)
-        && !confirm('A drawing "' + name + '" is already on the board. Replace it?')) return false;
+        && !confirm(tr('A drawing "{0}" is already on the board. Replace it?', name))) return false;
     return saveToBoard(name);
   }
 
   async function deleteFromBoard() {
     const drawing = fileOnBoard && boardDrawings.find(d => d.name === fileName);
-    if (!drawing || !confirm('Delete "' + drawing.name + '" from the board? The drawing stays in the editor.')) return;
+    if (!drawing || !confirm(tr('Delete "{0}" from the board? The drawing stays in the editor.', drawing.name))) return;
     try { await post('/drawing/delete', { index: drawing.index }); } catch (e) { return; }
     fileOnBoard = false;
     savedText = '';
@@ -2730,14 +2731,14 @@ const PixelEditor = (() => {
   let saveNoteTimer = null;
   function showSaveNote(text, warning) {
     const n = $('pxSaveNote');
-    n.textContent = text;
+    n.textContent = tr(text);
     n.hidden = false;
     n.classList.toggle('px-warning', !!warning);
     clearTimeout(saveNoteTimer);
     saveNoteTimer = setTimeout(() => { n.hidden = true; }, warning ? 10000 : 4000);
   }
 
-  function status(text) { $('pxStatus').textContent = text; }
+  function status(text) { $('pxStatus').textContent = tr(text); }
 
   /* ---- download, open file ---- */
   // clearBlack: black pixels (LEDs off) transparent; alpha 0 - 255: opacity of every other pixel
@@ -2850,9 +2851,9 @@ const PixelEditor = (() => {
       activeLayer().data = new Uint8ClampedArray(data);
       changedAll();
       renderLayers();
-      status('The picture is the new layer "' + activeLayer().name + '" (' + w + ' x ' + h + ').');
+      status(tr('The picture is the new layer "{0}" ({1} x {2}).', activeLayer().name, w, h));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); alert('This picture could not be read.'); };
+    img.onerror = () => { URL.revokeObjectURL(url); alert(tr('This picture could not be read.')); };
     img.src = url;
   }
 
@@ -2862,11 +2863,11 @@ const PixelEditor = (() => {
     if (!file) return;
     if (/^image\//.test(file.type) || /\.(png|gif|jpe?g|webp|bmp)$/i.test(file.name)) { importPicture(file); return; }
     let doc;
-    try { doc = JSON.parse(await file.text()); } catch (e) { alert('This file is no drawing (.json) and no picture.'); return; }
+    try { doc = JSON.parse(await file.text()); } catch (e) { alert(tr('This file is no drawing (.json) and no picture.')); return; }
     if (!confirmDiscard()) return;
     const stepsBefore = stepFrames;
     pushUndo('Open file');
-    if (!drawingFromObject(doc)) { undoStack.pop(); alert('This file is no drawing of the pixel editor.'); return; }
+    if (!drawingFromObject(doc)) { undoStack.pop(); alert(tr('This file is no drawing of the pixel editor.')); return; }
     markDrawingStart(stepsBefore);
     setFile(file.name.replace(/\.json$/i, ''), false);
     savedText = '';   // not on the board yet
@@ -2933,7 +2934,7 @@ const PixelEditor = (() => {
       streamRetryMs = 2000;   // it works: a lost connection is tried again soon
       let reply;
       try { reply = JSON.parse(e.data); } catch (err) { return; }
-      if (reply.ok === false) { sentRgb = null; status('The panels did not take the picture: ' + reply.error); }
+      if (reply.ok === false) { sentRgb = null; status(tr('The panels did not take the picture: {0}', tr(reply.error))); }
       else showPanelState({ shown: reply.shown });
       if (dirtyRect) queuePanelSend();
     };
@@ -3075,7 +3076,7 @@ const PixelEditor = (() => {
     sending = true;
     try {
       const reply = await request('/image?x=' + r.x0 + '&y=' + r.y0 + '&w=' + w + '&h=' + h + '&show=1', { method: 'POST', body: data });
-      if (reply.ok === false) status('The panels did not take the picture: ' + reply.error);
+      if (reply.ok === false) status(tr('The panels did not take the picture: {0}', tr(reply.error)));
       if (reply.image) showPanelState(reply.image);
     } catch (e) {
       sendAgain(0, 0, W - 1, H - 1);   // all of it again once the board answers
@@ -3091,7 +3092,7 @@ const PixelEditor = (() => {
     panelShowsDrawing = !!image.shown;
     const noteBox = $('pxPanelNote');
     if (appShown !== 'pixels' || panelShowsDrawing) { noteBox.hidden = true; return; }
-    $('pxPanelText').textContent = 'The panels show something else now (the waiting screen, or the panels are off by the schedule).';
+    $('pxPanelText').textContent = tr('The panels show something else now (the waiting screen, or the panels are off by the schedule).');
     noteBox.hidden = false;
   }
 
@@ -3103,7 +3104,7 @@ const PixelEditor = (() => {
       const first = !boardSize;
       boardSize = { width: state.image.width, height: state.image.height };
       if (boardSize.width !== W || boardSize.height !== H) {
-        if (layers.some(l => l.data.some(v => v)) && !first) status('The panels are ' + boardSize.width + ' x ' + boardSize.height + ' now: the drawing was cut or extended at the bottom (Undo cannot bring the cut rows back).');
+        if (layers.some(l => l.data.some(v => v)) && !first) status(tr('The panels are {0} x {1} now: the drawing was cut or extended at the bottom (Undo cannot bring the cut rows back).', boardSize.width, boardSize.height));
         setSize(boardSize.width, boardSize.height);
       }
       if (first && appShown === 'pixels') { changedAll(); }
@@ -3161,12 +3162,12 @@ const PixelEditor = (() => {
       pointerUp(penEvent(pen || stroke && stroke.last || { x: 0, y: 0 }));
     }
     if (moved) {
-      if (p && !stroke) { hover = { x: p.x, y: p.y }; $('pxCoords').textContent = 'pen ' + p.x + ', ' + p.y; }
+      if (p && !stroke) { hover = { x: p.x, y: p.y }; $('pxCoords').textContent = tr('pen') + ' ' + p.x + ', ' + p.y; }
       queueRender();
     }
     const note = $('pxPenNote');
-    if (note) note.textContent = !m ? '' : !m.enabled ? 'Pen off (UP on the board switches it on).'
-      : !m.found ? 'No motion sensor found on this board.' : p ? 'Pen at ' + p.x + ', ' + p.y + (opts.penDraws ? (m.buttonDown ? ', drawing' : ' (hold DOWN to draw)') : '') : 'Pen starting...';
+    if (note) note.textContent = !m ? '' : !m.enabled ? tr('Pen off (UP on the board switches it on).')
+      : !m.found ? tr('No motion sensor found on this board.') : p ? tr('Pen at {0}, {1}', p.x, p.y) + (opts.penDraws ? tr(m.buttonDown ? ', drawing' : ' (hold DOWN to draw)') : '') : tr('Pen starting...');
   }
 
   async function pollPen() {
@@ -3668,37 +3669,37 @@ const PixelEditor = (() => {
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.textContent = '';
-    if (!act) { box.textContent = playback ? 'No tool recorded for this step.' : ''; return; }
+    if (!act) { box.textContent = playback ? tr('No tool recorded for this step.') : ''; return; }
     const tl = TOOLS.find(t => t.id === act.k);
     const name = document.createElement('b');
-    name.textContent = tl ? tl.name : act.k;
+    name.textContent = tr(tl ? tl.name : act.k);
     box.appendChild(name);
     const swatch = (c, title) => {
       const sw = document.createElement('span');
       sw.className = 'px-swatch';
       sw.style.background = toHex(c);
-      sw.title = title + ' ' + toHex(c);
+      sw.title = tr(title) + ' ' + toHex(c);
       box.appendChild(document.createTextNode(' '));
       box.appendChild(sw);
     };
     if (act.c) swatch(act.c, 'Color');
     if (act.f && act.b && (toHex(act.f) !== toHex(act.c) || toHex(act.b) !== toHex(act.c))) {
-      box.appendChild(document.createTextNode(' front'));
+      box.appendChild(document.createTextNode(' ' + tr('front')));
       swatch(act.f, 'Front');
-      box.appendChild(document.createTextNode(' back'));
+      box.appendChild(document.createTextNode(' ' + tr('back')));
       swatch(act.b, 'Back');
     }
-    const parts = Object.entries(act.o || {}).filter(([, v]) => v !== '' && v !== false).map(([k, v]) => v === true ? (OPTION_NAMES[k] || k) : (OPTION_NAMES[k] || k) + ' ' + v);
-    if (act.l && tl) parts.push('layer "' + act.l + '"');
+    const parts = Object.entries(act.o || {}).filter(([, v]) => v !== '' && v !== false).map(([k, v]) => v === true ? tr(OPTION_NAMES[k] || k) : tr(OPTION_NAMES[k] || k) + ' ' + (typeof v === 'string' ? tr(v) : v));
+    if (act.l && tl) parts.push(tr('layer "{0}"', act.l));
     if (parts.length) box.appendChild(document.createTextNode(' \u00b7 ' + parts.join(' \u00b7 ')));
   }
 
   function showPlayback() {
     const playing = !!(playback && playback.playing);
-    $('pxPlayToggle').innerHTML = playing ? '&#10073;&#10073; Pause' : '&#9654; Play';
+    $('pxPlayToggle').innerHTML = playing ? '&#10073;&#10073; ' + tr('Pause') : '&#9654; ' + tr('Play');
     $('pxPlayStop').disabled = !playback;
-    $('pxPlaySpeedValue').textContent = opts.playRealtime !== false ? (opts.playSpeed / 4) + 'x' : opts.playSpeed + (opts.playSpeed === 1 ? ' step/s' : ' steps/s');
-    $('pxPlayGlowValue').textContent = opts.playGlow ? (opts.playGlow * 100) + ' ms' : 'off';
+    $('pxPlaySpeedValue').textContent = opts.playRealtime !== false ? (opts.playSpeed / 4) + 'x' : tr(opts.playSpeed === 1 ? '{0} step/s' : '{0} steps/s', opts.playSpeed);
+    $('pxPlayGlowValue').textContent = opts.playGlow ? (opts.playGlow * 100) + ' ms' : tr('off');
     $('pxPlayback').classList.toggle('px-playing', !!playback);
     showPlaybackPosition();
     queueRender();
@@ -3809,17 +3810,17 @@ const PixelEditor = (() => {
     if (digit) {
       event.preventDefault();
       const index = digit - 1;
-      if (index >= layers.length) { status('There is no layer ' + digit + ' (' + layers.length + (layers.length === 1 ? ' layer' : ' layers') + ').'); return; }
+      if (index >= layers.length) { status(tr(layers.length === 1 ? 'There is no layer {0} ({1} layer).' : 'There is no layer {0} ({1} layers).', digit, layers.length)); return; }
       if (event.shiftKey) {
         commitFloating();
         pushUndo('Layer visibility');
         layers[index].visible = !layers[index].visible;
         changedAll();
         renderLayers();
-        status('Layer ' + digit + ' "' + layers[index].name + '" ' + (layers[index].visible ? 'shown.' : 'hidden.'));
+        status(tr(layers[index].visible ? 'Layer {0} "{1}" shown.' : 'Layer {0} "{1}" hidden.', digit, layers[index].name));
       } else {
         selectLayer(index);
-        status('Layer ' + digit + ' "' + layers[index].name + '" selected.');
+        status(tr('Layer {0} "{1}" selected.', digit, layers[index].name));
       }
       return;
     }

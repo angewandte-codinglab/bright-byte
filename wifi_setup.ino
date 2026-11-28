@@ -1,13 +1,13 @@
 /* ----------------------------------------------------------------------
    WiFi + name on the network
 
-   Tries the networks from secrets.h one after the other. Once connected the
-   device answers to http://<name>.local (bright + board id, e.g. bright3479.local)
+   Tries the network from Settings, then those from secrets.h, one after the other. Once connected the
+   device answers to http://<name>.local (matrix + board id, e.g. matrix3479.local)
 
    Hotspot (can be switched off in the settings): if no known network can be reached (at boot for BOOT_WIFI_WAIT_MS, or when the
    connected network drops out for longer than HOTSPOT_AFTER_MS) the device
-   opens its own WPA2 network named by the board id, e.g. "3479" (password creativecoding
-   + the id, "creativecoding3479", or HOTSPOT_NAME / HOTSPOT_PASSWORD from secrets.h).
+   opens its own WPA2 network named by the board id, e.g. "3479" (password matrix
+   + the id, "matrix3479", or HOTSPOT_NAME / HOTSPOT_PASSWORD from secrets.h).
    Join it and open http://<name>.local or http://192.168.4.1
    Meanwhile it keeps looking for the known networks every
    RETRY_INTERVAL_MS and closes the hotspot as soon as one is back. Looking
@@ -22,7 +22,7 @@
 #include "secrets.h"
 
 // secrets.h may set its own; WPA2 needs 8 to 63 characters. Without them the
-// hotspot is called by the board id (bright3479 -> "3479") with defaultPassword() (creativecoding3479).
+// hotspot is called by the board id (matrix3479 -> "3479") with defaultPassword() (matrix3479).
 #ifdef HOTSPOT_PASSWORD
 static String hotspotPassword() { return HOTSPOT_PASSWORD; }
 #else
@@ -45,8 +45,19 @@ const unsigned long RETRY_INTERVAL_MS = 30000;    // hotspot on: look for known 
 const unsigned long CONNECT_TIMEOUT_MS = 15000;   // one attempt to join a known network
 
 // each entry is { name, password }, see secrets.h
-const char* knownNetworks[][2] = { WIFI_NETWORKS_LIST };
-const int knownNetworkCount = sizeof(knownNetworks) / sizeof(knownNetworks[0]);
+const char* secretsNetworks[][2] = { WIFI_NETWORKS_LIST };
+const int secretsNetworkCount = sizeof(secretsNetworks) / sizeof(secretsNetworks[0]);
+
+// The known networks: the one entered in Settings first (if any), then those of secrets.h.
+static int knownNetworkCount() { return secretsNetworkCount + (deviceSettings.wifiSsid[0] ? 1 : 0); }
+static const char* knownName(int i) {
+  if (deviceSettings.wifiSsid[0]) return i == 0 ? deviceSettings.wifiSsid : secretsNetworks[i - 1][0];
+  return secretsNetworks[i][0];
+}
+static const char* knownPassword(int i) {
+  if (deviceSettings.wifiSsid[0]) return i == 0 ? deviceSettings.wifiPassword : secretsNetworks[i - 1][1];
+  return secretsNetworks[i][1];
+}
 
 static DNSServer hotspotDns;   // answers <name>.local for phones without mDNS (Android)
 static bool hotspotOn = false;
@@ -70,9 +81,9 @@ static void startMdns() {
 
 // First known network (in secrets.h order) that the last scan found, or -1.
 static int knownNetworkInScan(int foundCount) {
-  for (int i = 0; i < knownNetworkCount; i++) {
+  for (int i = 0; i < knownNetworkCount(); i++) {
     for (int j = 0; j < foundCount; j++) {
-      if (WiFi.SSID(j) == knownNetworks[i][0]) return i;
+      if (WiFi.SSID(j) == knownName(i)) return i;
     }
   }
   return -1;
@@ -113,16 +124,17 @@ static bool scanAndConnect() {
   int foundCount;
   while ((foundCount = WiFi.scanComplete()) == WIFI_SCAN_RUNNING) { showWifiSearch(); delay(50); }
   if (foundCount < 0) foundCount = 0;
-  bool inRange[knownNetworkCount];
-  for (int i = 0; i < knownNetworkCount; i++) {
+  int knownCount = knownNetworkCount();
+  bool inRange[knownCount];
+  for (int i = 0; i < knownCount; i++) {
     inRange[i] = false;
     for (int j = 0; j < foundCount; j++) {
-      if (WiFi.SSID(j) == knownNetworks[i][0]) inRange[i] = true;
+      if (WiFi.SSID(j) == knownName(i)) inRange[i] = true;
     }
   }
   WiFi.scanDelete();
-  for (int i = 0; i < knownNetworkCount; i++) {
-    if (inRange[i] && connectTo(knownNetworks[i][0], knownNetworks[i][1])) return true;
+  for (int i = 0; i < knownNetworkCount(); i++) {
+    if (inRange[i] && connectTo(knownName(i), knownPassword(i))) return true;
   }
   return false;
 }
@@ -246,8 +258,8 @@ void maintainWifi() {
     int i = knownNetworkInScan(foundCount);
     WiFi.scanDelete();
     if (i >= 0) {
-      Serial.printf("[WiFi] '%s' is back, trying it ...\n", knownNetworks[i][0]);
-      WiFi.begin(knownNetworks[i][0], knownNetworks[i][1]);
+      Serial.printf("[WiFi] '%s' is back, trying it ...\n", knownName(i));
+      WiFi.begin(knownName(i), knownPassword(i));
       joining = true;
       joinStartedAt = now;
     }

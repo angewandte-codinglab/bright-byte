@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><meta charset='utf-8'><title>bright-byte</title>
+<html lang='en'><head><meta charset='utf-8'><title>bright-byte</title>
 <meta name='viewport' content='width=device-width, initial-scale=1'>
 <link rel="stylesheet" href="/style.css">
 <script>try {
@@ -13,7 +13,7 @@
 <div class='container'>
   <button type='button' class='btn-io settings-wheel' onclick="openSettings()" title='Settings' aria-label='Settings'>&#9881;&#xFE0E;</button>
   <h1 id='deviceTitle'>bright-byte</h1>
-  <p class='subtitle' id='ip-display'>bright.local</p>
+  <p class='subtitle' id='ip-display'>matrix.local</p>
 
   <!-- all modules: side by side where the screen allows (CSS columns, see extras.css) -->
   <div class='panels'>
@@ -119,7 +119,7 @@
 
     <details class='help-details'>
       <summary>Keys and tips</summary>
-      <pre class='help-note'>B pencil  A spray  L line  R rectangle  O ellipse  G fill
+      <pre class='help-note' data-i18n='help.keys'>B pencil  A spray  L line  R rectangle  O ellipse  G fill
 M select / cut  V move  T rotate  S scale  K text  W distort  E eraser  I pick color
 [ and ] brush size   X swap colors
 1 - 9 select layer 1 - 9 (counted from the bottom), Shift + 1 - 9 show / hide it
@@ -184,7 +184,7 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   <div id='setupControls' class='contents'></div>
 
   <!-- Schedule: on/off periods, built by app.js (see schedule.ino) -->
-  <div class='control-group' id='scheduleGroup'>
+  <div class='control-group' id='scheduleGroup' data-collapse='Schedule'>
     <h2><label class='section-enable' title='Enable the schedule'><input type='checkbox' id='scheduleEnabled' onchange='sendSchedule({ enabled: this.checked ? 1 : 0 })'></label>Schedule</h2>
     <div class='schedule-windows' id='scheduleWindows'></div>
     <button type='button' class='btn-io btn-sm schedule-add' id='scheduleAdd' onclick='addSchedulePeriod()'>+ Add period</button>
@@ -306,9 +306,11 @@ browser by itself; Save keeps it on the board for every browser.</pre>
       <option value='fixed6x13'>fixed 6x13</option>
       <option value='fixed6x13b'>fixed 6x13 bold</option>
       <option value='pressstart'>press start 8x8</option>
-      <option value='ibmcga'>ibm cga 8x8</option>
     </select></label>
-    <p class='settings-note'>The board's name on the panels while it starts. Too wide for the panel: two lines (bright / 3479). A choice shows it on the panels for 3 s.</p>
+    <p class='settings-note'>The board's name on the panels while it starts. Too wide for the panel: two lines (matrix / 3479). A choice shows it on the panels for 3 s.</p>
+    <label>WiFi network <input type='text' id='deviceWifiSsid' maxlength='32' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='name of your WiFi'></label>
+    <label>WiFi password <input type='password' id='deviceWifiPassword' maxlength='63' autocomplete='new-password'></label>
+    <p class='settings-note'>The WiFi the board joins (your home or school network). Then the page needs no login. Empty name: none. The password stays on the board and is never shown again. Without a reachable WiFi the board opens its own one.</p>
     <label class='settings-check'>Own WiFi when no known network is found
       <input type='checkbox' id='deviceHotspot'>
     </label>
@@ -316,10 +318,10 @@ browser by itself; Save keeps it on the board for every browser.</pre>
     <label class='settings-check'>Web page login
       <input type='checkbox' id='deviceWebLogin'>
     </label>
-    <p class='settings-note' id='deviceWebLoginNote'>On: the page asks for the board id as user and creativecoding + id (creativecoding3479) as password (the same as its own WiFi).</p>
+    <p class='settings-note' id='deviceWebLoginNote'>On: on the board's own WiFi the page asks for the board id as user and matrix + id (matrix3479) as password (the same as its own WiFi).</p>
     <label>User <input type='text' id='deviceUser' maxlength='24' spellcheck='false' autocapitalize='off' autocomplete='off'></label>
     <label>Password <input type='password' id='devicePassword' maxlength='40' autocomplete='new-password' placeholder='keep'></label>
-    <p class='settings-note'>Shown: the login the page asks for. Board id and creativecoding + id are the default (used only when Web page login is on). Another user and password: always asked, by the page, the API and updates over WiFi. Empty user: the default again.</p>
+    <p class='settings-note'>Shown: the login the page asks for. Board id and matrix + id are the default (used only when Web page login is on). Another user and password: asked on the board's own WiFi only (never on a known WiFi), by the page and the API, and for updates over WiFi. Empty user: the default again.</p>
     <p class='form-error' id='settingsError'></p>
     <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
   </div>

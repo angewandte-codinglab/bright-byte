@@ -2,11 +2,12 @@
    Device settings: name on the network, own WiFi network on/off, user + password
 
    Kept in /device.json. A missing file or key gives the defaults of
-   DeviceSettings (name "bright", own network on, no password), so devices
+   DeviceSettings (name "matrix", own network on, no password), so devices
    from before this file existed behave as they did.
 ------------------------------------------------------------------------- */
 
 #include "settings.h"
+#include "pixel_fonts.h"   // pixelFontIndex(): drop a stored boot font that no longer exists
 
 DeviceSettings deviceSettings;
 
@@ -27,7 +28,7 @@ void makeHostname(const char* name, char* hostname, size_t size) {
     }
   }
   hostname[length] = 0;
-  if (length == 0) strlcpy(hostname, "bright", size);
+  if (length == 0) strlcpy(hostname, "matrix", size);
 }
 
 // own user + password set in Settings
@@ -36,7 +37,7 @@ bool deviceHasPassword() {
 }
 
 // the 4-digit id of the board: the digits at the end of its network name
-// (bright3479 -> 3479); a name without digits at the end: the whole name
+// (matrix3479 -> 3479); a name without digits at the end: the whole name
 String boardId() {
   const char* name = deviceSettings.hostname;
   const char* digits = name + strlen(name);
@@ -44,12 +45,15 @@ String boardId() {
   return *digits ? String(digits) : String(name);
 }
 
-// the board's own WiFi and the default page login: creativecoding + the id (creativecoding3479)
+// the board's own WiFi and the default page login: matrix + the id (matrix3479)
 String defaultPassword() { return String(DEFAULT_PASSWORD_PREFIX) + boardId(); }
 
 // The login of the page, the API and OTA: the own user + password, else with
 // Settings > Web page login the board id + defaultPassword(), else none.
 bool loginActive() { return deviceHasPassword() || deviceSettings.webLogin; }
+// The page and the API ask for the login only on the board's own WiFi (hotspot).
+// On a known WiFi (the one from Settings or secrets.h) they never do.
+bool loginRequired() { return loginActive() && wifiHotspotIsOn(); }
 String loginUser() { return deviceHasPassword() ? String(deviceSettings.user) : boardId(); }
 String loginPassword() { return deviceHasPassword() ? String(deviceSettings.password) : defaultPassword(); }
 
@@ -59,6 +63,8 @@ void saveDeviceSettings() {
   doc["hotspotEnabled"] = deviceSettings.hotspotEnabled;
   doc["user"] = deviceSettings.user;
   doc["password"] = deviceSettings.password;
+  doc["wifiSsid"] = deviceSettings.wifiSsid;
+  doc["wifiPassword"] = deviceSettings.wifiPassword;
   doc["uiBrightness"] = deviceSettings.uiBrightness;
   doc["uiContrast"] = deviceSettings.uiContrast;
   doc["uiSaturation"] = deviceSettings.uiSaturation;
@@ -77,11 +83,14 @@ void loadDeviceSettings() {
     readNumber(doc.as<JsonObjectConst>(), "hotspotEnabled", deviceSettings.hotspotEnabled, 0, 1);
     strlcpy(deviceSettings.user, doc["user"] | "", sizeof(deviceSettings.user));
     strlcpy(deviceSettings.password, doc["password"] | "", sizeof(deviceSettings.password));
+    strlcpy(deviceSettings.wifiSsid, doc["wifiSsid"] | "", sizeof(deviceSettings.wifiSsid));   // old files: none
+    strlcpy(deviceSettings.wifiPassword, doc["wifiPassword"] | "", sizeof(deviceSettings.wifiPassword));
     readNumber(doc.as<JsonObjectConst>(), "uiBrightness", deviceSettings.uiBrightness, 50, 150);
     readNumber(doc.as<JsonObjectConst>(), "uiContrast", deviceSettings.uiContrast, 50, 150);
     readNumber(doc.as<JsonObjectConst>(), "uiSaturation", deviceSettings.uiSaturation, 0, 200);
     readNumber(doc.as<JsonObjectConst>(), "webLogin", deviceSettings.webLogin, 0, 1);
     strlcpy(deviceSettings.bootFont, doc["bootFont"] | deviceSettings.bootFont, sizeof(deviceSettings.bootFont));
+    if (pixelFontIndex(deviceSettings.bootFont) < 0) strlcpy(deviceSettings.bootFont, "default", sizeof(deviceSettings.bootFont));   // a removed font (ibmcga, ...): the default
     const char* color = doc["bootColor"] | "";
     if (bootColorIndex(color) >= 0) {
       strlcpy(deviceSettings.bootColor, color, sizeof(deviceSettings.bootColor));

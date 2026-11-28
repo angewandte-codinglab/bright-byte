@@ -2,7 +2,7 @@
 """Local test server for the web page: no flashing needed to try changes in web/.
 
     python3 tools/serve_page.py                         # page only
-    python3 tools/serve_page.py --board bright3479.local   # page + a real board
+    python3 tools/serve_page.py --board matrix3479.local   # page + a real board
 
 Then open http://localhost:8000 . The page (/, /style.css, /app.js, /fonts.js) is made fresh from web/ (and the font headers) on
 every request, exactly as tools/build_web_page.py packs it for the board, so a
@@ -44,6 +44,7 @@ HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", 
 
 class Handler(BaseHTTPRequestHandler):
     board = None
+    lang = page.DEFAULT_LANG
     timeout_s = 25
 
     def log_message(self, fmt, *args):
@@ -67,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ROUTES:
             name, content_type = ROUTES[path]
             try:
-                text = page.page_parts()[name]
+                text = page.page_parts(self.lang)[name]
             except Exception as error:   # a broken font header or so: say it on the page
                 return self.send(500, "build failed: %s" % error, "text/plain; charset=utf-8") or True
             self.send(200, text, content_type)
@@ -113,11 +114,13 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description="Serve the web page from web/ locally (optionally with a real board behind it).")
-    parser.add_argument("--board", help="the board's address, e.g. bright3479.local or 192.168.4.1")
+    parser.add_argument("--board", help="the board's address, e.g. matrix3479.local or 192.168.4.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--lang", default=page.DEFAULT_LANG, choices=page.languages(), help="language of the page (default %(default)s)")
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to open it from other devices too")
     args = parser.parse_args()
     Handler.board = args.board
+    Handler.lang = args.lang
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     where = "with the board " + args.board if args.board else "without a board (saving / panels give an error)"
     print("Page from web/ at http://%s:%d  -  %s. Ctrl + C stops." % ("localhost" if args.host == "127.0.0.1" else args.host, args.port, where))
