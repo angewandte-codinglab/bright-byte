@@ -197,7 +197,7 @@
 
 /* Scale: width x height; Text: the text and its font */
 .px-scale-size { display: flex; align-items: center; gap: 4px; flex: 1; color: var(--text-secondary); }
-.px-scale-field, .px-text-field {
+.px-scale-field {
     min-width: 0;
     padding: 5px 6px;
     background: var(--bg-control);
@@ -209,7 +209,6 @@
     text-transform: none;
 }
 .px-scale-field { width: 4.5em; }
-.px-text-field { width: 100%; box-sizing: border-box; resize: vertical; margin: 6px 0; }
 
 /* saving did not work: hard to miss */
 .status-note.px-warning { color: var(--wait, #e0a030); font-weight: bold; }
@@ -237,3 +236,18 @@
 .px-layer-editor { padding: 6px 6px 8px; margin: -1px 0 3px; border: var(--border-w) solid var(--active); border-top: none; border-radius: 0 0 var(--radius-xs) var(--radius-xs); background: var(--bg-control); }
 .px-layer-editor input[type='text'] { flex: 1; min-width: 0; }
 
+
+/* Text tool: the hidden field the typing goes into (see focusTextInput()) */
+.px-stage { position: relative; }
+.px-text-input {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1px; height: 1px;
+    padding: 0; border: 0; margin: 0;
+    opacity: 0;
+    resize: none;
+    overflow: hidden;
+    font-size: 16px;   /* no zooming in on phones */
+    pointer-events: none;
+    caret-color: transparent;
+}

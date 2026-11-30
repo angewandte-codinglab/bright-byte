@@ -1383,7 +1383,7 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Scale: width x height; Text: the text and its font */
 .px-scale-size { display: flex; align-items: center; gap: 4px; flex: 1; color: var(--text-secondary); }
-.px-scale-field, .px-text-field {
+.px-scale-field {
     min-width: 0;
     padding: 5px 6px;
     background: var(--bg-control);
@@ -1395,7 +1395,6 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
     text-transform: none;
 }
 .px-scale-field { width: 4.5em; }
-.px-text-field { width: 100%; box-sizing: border-box; resize: vertical; margin: 6px 0; }
 
 /* saving did not work: hard to miss */
 .status-note.px-warning { color: var(--wait, #e0a030); font-weight: bold; }
@@ -1423,6 +1422,21 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 .px-layer-editor { padding: 6px 6px 8px; margin: -1px 0 3px; border: var(--border-w) solid var(--active); border-top: none; border-radius: 0 0 var(--radius-xs) var(--radius-xs); background: var(--bg-control); }
 .px-layer-editor input[type='text'] { flex: 1; min-width: 0; }
 
+
+/* Text tool: the hidden field the typing goes into (see focusTextInput()) */
+.px-stage { position: relative; }
+.px-text-input {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1px; height: 1px;
+    padding: 0; border: 0; margin: 0;
+    opacity: 0;
+    resize: none;
+    overflow: hidden;
+    font-size: 16px;   /* no zooming in on phones */
+    pointer-events: none;
+    caret-color: transparent;
+}
 )rawliteral";
 
 const char PAGE_JS[] PROGMEM = R"rawliteral(const PAGE_LANG = 'en';
@@ -2720,18 +2734,21 @@ const PixelEditor = (() => {
     playAuto: false,   // the board plays the drawing's steps by itself on startup (saved with the drawing)
     // Paint of fill / line / spray / text: 'solid' or 'gradient' (from the front color, with the gradient settings)
     paints: { fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' },
+    // Vary: solid colors a little lighter / darker, more / less saturated per pixel
+    // (+- this many percent of saturation and brightness), per tool; 0 = off
+    jitters: { pencil: 0, spray: 0, line: 0, rect: 0, ellipse: 0, fill: 0, text: 0 },
     // spray: its own radius (up to the size of the picture), the size of its particles (random: 1 ... particle)
     sprayRadius: 5, particle: 1, particleRandom: false,
     penDraws: true,   // the motion pen: DOWN on the board draws
   };
   const TOOL_OPTIONS = {
-    pencil: ['size', 'shape'],
-    spray: ['sprayRadius', 'flow', 'particle', 'particleRandom', 'paint'],
-    line: ['size', 'shape', 'paint'],
-    rect: ['size', 'filled'],
-    ellipse: ['size', 'filled'],
-    fill: ['tolerance', 'contiguous', 'sampleAll', 'fillDensity', 'fillRestBack', 'paint'],
-    text: ['textValue', 'textFont', 'textScale', 'textSpacing', 'textAlign', 'paint', 'textActions'],
+    pencil: ['size', 'shape', 'jitter'],
+    spray: ['sprayRadius', 'flow', 'particle', 'particleRandom', 'paint', 'jitter'],
+    line: ['size', 'shape', 'paint', 'jitter'],
+    rect: ['size', 'filled', 'jitter'],
+    ellipse: ['size', 'filled', 'jitter'],
+    fill: ['tolerance', 'contiguous', 'sampleAll', 'fillDensity', 'fillRestBack', 'paint', 'jitter'],
+    text: ['textFont', 'textScale', 'textSpacing', 'textAlign', 'paint', 'jitter', 'textActions'],
     select: ['selectActions'],
     move: ['wrap', 'moveNote'],
     rotate: ['rotateActions', 'rotateSmooth', 'wrap'],
@@ -3140,6 +3157,26 @@ const PixelEditor = (() => {
       ctx.stroke();
     }
 
+    // the text cursor while typing
+    if (typingText() && caretOn && tool === 'text' && window.PIXEL_FONTS) {
+      const f = floating;
+      const c = textCaret(textInput.selectionEnd);
+      if (c) {
+        const x = (f.x + (c.x - f.text.ox) * f.sx) * k, y = (f.y + (c.y - f.text.oy) * f.sy) * k;
+        const w = Math.max(2, Math.round(k / 3)), h = c.h * f.sy * k;
+        ctx.save();
+        if (f.angle) {   // turned with the text, around its pivot
+          const px = (f.x + f.px * f.sx) * k, py = (f.y + f.py * f.sy) * k;
+          ctx.translate(px, py); ctx.rotate(f.angle * Math.PI / 180); ctx.translate(-px, -py);
+        }
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
+        ctx.fillStyle = cssColor('--wait', '#e0a030');
+        ctx.fillRect(x - w / 2, y, w, h);
+        ctx.restore();
+      }
+    }
+
     if (stroke && stroke.fillGradient && stroke.end && (stroke.end.x !== stroke.start.x || stroke.end.y !== stroke.start.y)) {   // the line of the gradient being dragged
       const x0 = (stroke.start.x + 0.5) * k, y0 = (stroke.start.y + 0.5) * k;
       const x1 = (stroke.end.x + 0.5) * k, y1 = (stroke.end.y + 0.5) * k;
@@ -3238,6 +3275,51 @@ const PixelEditor = (() => {
     data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = a === undefined ? 255 : a;
   }
 
+  /* ---- Vary: solid colors, every pixel a little different ----
+     Saturation and brightness move by up to +- jitterOf(tool) percent. The
+     change depends only on the pixel and a seed (new for every stroke, fill or
+     text), so a stroke that goes over the same pixel again, or a shape drawn
+     again while it is dragged, keeps the same color there. Black stays black
+     (LEDs off), white and grays only get lighter / darker. */
+  let jitterSeed = 1;
+  function jitterOf(id) {
+    const v = opts.jitters && opts.jitters[id];
+    return typeof v === 'number' && v > 0 && paintOf(id) !== 'gradient' ? Math.min(v, 50) : 0;
+  }
+  function newJitterSeed() { jitterSeed = (Math.random() * 0x7fffffff) | 0 || 1; return jitterSeed; }
+  // two numbers from -1 to 1 for the pixel x, y
+  function jitterNoise(x, y, seed) {
+    let h = Math.imul(x + 0x9e37, 0x85ebca6b) ^ Math.imul(y + 0x7f4a, 0xc2b2ae35) ^ seed;
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    h ^= h >>> 16;
+    return [((h & 0xffff) / 0xffff) * 2 - 1, ((h >>> 16) / 0xffff) * 2 - 1];
+  }
+  function jitterColor(c, x, y, amount, seed) {
+    const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    if (max <= 0) return c;
+    let hue = 0;
+    const d = max - min;
+    if (d > 0) {
+      if (max === r) hue = ((g - b) / d) % 6;
+      else if (max === g) hue = (b - r) / d + 2;
+      else hue = (r - g) / d + 4;
+      if (hue < 0) hue += 6;
+    }
+    const [ns, nv] = jitterNoise(x, y, seed);
+    // white and grays have no hue to saturate: only their brightness varies
+    const s = d > 0 ? clamp(d / max + ns * amount / 100, 0, 1) : 0, v = clamp(max + nv * amount / 100, 0, 1);
+    const f = hue - Math.floor(hue), p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+    const rgbOf = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][Math.floor(hue) % 6];
+    return [Math.round(rgbOf[0] * 255), Math.round(rgbOf[1] * 255), Math.round(rgbOf[2] * 255)];
+  }
+  // setPixel in the color, varied (Vary) for the tool in use
+  function paintPixel(data, x, y, c) {
+    const amount = jitterOf(tool);
+    setPixel(data, x, y, amount ? jitterColor(c, x, y, amount, jitterSeed) : c);
+  }
+
   function erasePixel(data, x, y) {
     if (!inside(x, y)) return;
     const i = (y * W + x) * 4;
@@ -3254,7 +3336,7 @@ const PixelEditor = (() => {
       for (const [dx, dy] of cells) {
         const px = mx + dx, py = my + dy;
         if (tool === 'eraser') erasePixel(data, px, py);
-        else setPixel(data, px, py, color);
+        else paintPixel(data, px, py, color);
       }
       const r = opts.size;
       x0 = Math.min(x0, mx - r); y0 = Math.min(y0, my - r); x1 = Math.max(x1, mx + r); y1 = Math.max(y1, my + r);
@@ -3303,7 +3385,7 @@ const PixelEditor = (() => {
       for (const [mx, my] of mirrorPoints(stroke.at.x, stroke.at.y)) {
         for (const [cx, cy] of cells) {
           if (put) put(data, mx + dx + cx, my + dy + cy, t);
-          else setPixel(data, mx + dx + cx, my + dy + cy, stroke.color);
+          else paintPixel(data, mx + dx + cx, my + dy + cy, stroke.color);
         }
         x0 = Math.min(x0, mx - r - big); y0 = Math.min(y0, my - r - big); x1 = Math.max(x1, mx + r + big); y1 = Math.max(y1, my + r + big);
       }
@@ -3451,7 +3533,7 @@ const PixelEditor = (() => {
     const data = layer.data;
     if (opts.filled && tool !== 'line') {
       for (const [y, [xa, xb]] of rows) {
-        for (let x = xa; x <= xb; x++) for (const [mx, my] of mirrorPoints(x, y)) setPixel(data, mx, my, stroke.color);
+        for (let x = xa; x <= xb; x++) for (const [mx, my] of mirrorPoints(x, y)) paintPixel(data, mx, my, stroke.color);
       }
     }
     const cells = brushCells(opts.size, tool === 'line' ? opts.shape : 'square');
@@ -3463,7 +3545,7 @@ const PixelEditor = (() => {
       for (let m = 0; m < mirrors.length; m++) {
         const [mx, my] = mirrors[m];
         for (const [dx, dy] of cells) {
-          if (!put) { setPixel(data, mx + dx, my + dy, stroke.color); continue; }
+          if (!put) { paintPixel(data, mx + dx, my + dy, stroke.color); continue; }
           // the mirrored lines run the same way as the drawn one: t from the drawn point
           const sx = mx === x ? x + dx : x - dx, sy = my === y ? y + dy : y - dy;
           put(data, mx + dx, my + dy, sx, sy);
@@ -3533,8 +3615,8 @@ const PixelEditor = (() => {
     for (const p of area) {
       const px = p % W, py = (p - px) / W;
       if (opts.fillDensity >= 16 || BAYER4[(py & 3) * 4 + (px & 3)] < opts.fillDensity) {
-        if (put) put(data, px, py, px, py); else setPixel(data, px, py, color);
-      } else if (opts.fillRestBack) setPixel(data, px, py, other);
+        if (put) put(data, px, py, px, py); else paintPixel(data, px, py, color);
+      } else if (opts.fillRestBack) paintPixel(data, px, py, other);
     }
   }
 
@@ -3663,7 +3745,7 @@ const PixelEditor = (() => {
 
   // the text of the options in one color: pix as small as its pixels, and
   // where it sits (ox, oy) from the top left of the first line
-  function renderText(color) {
+  function renderText(color, seed) {
     const font = fontByName(opts.textFont);
     if (!font) return null;
     const k = opts.textScale, gap = opts.textSpacing;
@@ -3695,6 +3777,7 @@ const PixelEditor = (() => {
     const grad = paintOf('text') === 'gradient' ? boxGradientLine(0, 0, w, h) : null;
     const other = color === front ? back : front;
     const len2 = grad ? (grad[2] * grad[2] + grad[3] * grad[3]) || 1 : 1;
+    const amount = jitterOf('text');
     for (let i = 0; i < dots.length; i += 2) {
       const bx = (dots[i] - x0) * k, by = (dots[i + 1] - y0) * k;
       for (let dy = 0; dy < k; dy++) {
@@ -3705,7 +3788,8 @@ const PixelEditor = (() => {
             gradientPixel(pix, p, t, color, other);
             continue;
           }
-          pix[p] = color[0]; pix[p + 1] = color[1]; pix[p + 2] = color[2]; pix[p + 3] = 255;
+          const c = amount ? jitterColor(color, bx + dx, by + dy, amount, seed || 1) : color;
+          pix[p] = c[0]; pix[p + 1] = c[1]; pix[p + 2] = c[2]; pix[p + 3] = 255;
         }
       }
     }
@@ -3720,24 +3804,122 @@ const PixelEditor = (() => {
     if (!layer) return;
     if (!window.PIXEL_FONTS) { status(fontsFailed ? 'The fonts could not be loaded from the board.' : 'The fonts are still loading.'); return; }
     if (!layer.visible) status('This layer is hidden: switch on its eye to see what you draw.');
-    const t = renderText(front);
+    opts.textValue = '';   // a new text: typed straight onto the picture
+    saveOptions();
+    const seed = newJitterSeed();
+    const t = renderText(front, seed);
     pushUndo();
     floating = makeFloating(layer, layer.data.slice(), t.pix, x + t.ox, y + t.oy, t.w, t.h, false);
-    floating.text = { ox: t.ox, oy: t.oy, color: front.slice() };
+    floating.text = { ox: t.ox, oy: t.oy, color: front.slice(), seed };
     applyFloating();
     useColor(front);
     showOptions();
+    focusTextInput();
   }
 
   // the lifted text again, after the text, font, size ... changed (it stays where it is)
   function updateText() {
     const f = floating;
     if (!f || !f.text || !window.PIXEL_FONTS) return;
-    const t = renderText(f.text.color);
+    const t = renderText(f.text.color, f.text.seed);
     const ax = f.x - f.text.ox, ay = f.y - f.text.oy;
     floating = Object.assign(makeFloating(f.layer, f.hole, t.pix, ax + t.ox, ay + t.oy, t.w, t.h, false),
-      { angle: f.angle, sx: f.sx, sy: f.sy, text: { ox: t.ox, oy: t.oy, color: f.text.color } });
+      { angle: f.angle, sx: f.sx, sy: f.sy, text: { ox: t.ox, oy: t.oy, color: f.text.color, seed: f.text.seed } });
     applyFloating();
+    placeTextInput();
+  }
+
+  /* ---- typing the text on the picture ----
+     A hidden text field sits where the text is (so phones open their keyboard
+     and accents / input methods work); what is typed goes straight into the
+     text on the picture, with a blinking cursor there. Enter: a new line.
+     Esc or Ctrl + Enter (and a click outside the text, another tool) keeps it. */
+  let textInput = null, caretTimer = null, caretOn = true;
+  function textInputField() {
+    if (textInput) return textInput;
+    textInput = document.createElement('textarea');
+    textInput.id = 'pxTextInput';
+    textInput.className = 'px-text-input';
+    textInput.spellcheck = false;
+    textInput.autocomplete = 'off';
+    textInput.setAttribute('autocapitalize', 'off');
+    textInput.setAttribute('autocorrect', 'off');
+    textInput.setAttribute('aria-label', tr('Text'));
+    textInput.addEventListener('input', () => {
+      if (!(floating && floating.text)) return;
+      opts.textValue = textInput.value;
+      saveOptions();
+      caretOn = true;
+      updateText();
+      showTextNote();
+    });
+    textInput.addEventListener('keydown', e => {
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (e.key === 'Escape' || e.key === 'Tab' || (e.key === 'Enter' && ctrl)) {
+        e.preventDefault();
+        commitFloating(); setSelection(null); showOptions();
+      } else if (ctrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        commitFloating(); setSelection(null); showOptions(); save();
+      }
+    });
+    // the cursor follows arrow keys, Home / End and clicks in the field
+    for (const type of ['keyup', 'select', 'click']) textInput.addEventListener(type, () => { caretOn = true; queueRender(); });
+    textInput.addEventListener('focus', () => {
+      caretOn = true;
+      clearInterval(caretTimer);
+      caretTimer = setInterval(() => { caretOn = !caretOn; queueRender(); }, 530);
+      queueRender();
+    });
+    textInput.addEventListener('blur', () => { clearInterval(caretTimer); caretTimer = null; queueRender(); showTextNote(); });
+    $('pxStage').appendChild(textInput);
+    return textInput;
+  }
+
+  const typingText = () => !!(textInput && document.activeElement === textInput && floating && floating.text);
+
+  // the hidden field over the text (where a phone scrolls to, where accents pop up)
+  function placeTextInput() {
+    if (!textInput || !floating || !floating.text || !canvas) return;
+    const k = canvas.getBoundingClientRect().width / W || 1;
+    textInput.style.left = (canvas.offsetLeft + floating.x * k) + 'px';
+    textInput.style.top = (canvas.offsetTop + floating.y * k) + 'px';
+  }
+
+  function focusTextInput() {
+    if (!(floating && floating.text)) return;
+    const field = textInputField();
+    if (field.value !== String(opts.textValue)) field.value = String(opts.textValue);
+    placeTextInput();
+    field.focus({ preventScroll: true });
+    const end = field.value.length;
+    field.setSelectionRange(end, end);
+    showTextNote();
+  }
+
+  // the note under Text: whether typing goes into the text now
+  function showTextNote() {
+    const n = $('pxTextNote');
+    if (n) n.textContent = tr(!(floating && floating.text) ? 'Click the picture where the text goes (its top left corner) and type. Click a text written before to change it.'
+      : document.activeElement === textInput ? 'Type: the text appears on the picture. Enter: a new line. Esc, a click outside the text or another tool keeps it. Drag it to move it.'
+      : 'Click the text to type again, drag it to move it. Enter or a click outside it keeps it.');
+  }
+
+  // where the cursor is in the text: a line from x, y down h pixels (picture
+  // pixels, before the text is scaled), for the caret at index in opts.textValue
+  function textCaret(index) {
+    const font = fontByName(opts.textFont);
+    if (!font) return null;
+    const k = opts.textScale, gap = opts.textSpacing;
+    const lines = String(opts.textValue).split('\n');
+    const widths = lines.map(line => Array.from(line).reduce((sum, ch, i) => sum + glyphOf(font, ch.codePointAt(0)).advance + (i ? gap : 0), 0));
+    const widest = Math.max(0, ...widths);
+    const before = String(opts.textValue).slice(0, index).split('\n');
+    const row = before.length - 1, col = Array.from(before[row]);
+    let pen = opts.textAlign === 'center' ? Math.floor((widest - widths[row]) / 2) : opts.textAlign === 'right' ? widest - widths[row] : 0;
+    for (const ch of col) pen += glyphOf(font, ch.codePointAt(0)).advance + gap;
+    if (col.length) pen -= gap;
+    return { x: pen * k, y: row * font.lineHeight * k, h: font.lineHeight * k };
   }
 
   /* A written text, remembered on its layer: what it says, how it looks, where
@@ -3757,7 +3939,7 @@ const PixelEditor = (() => {
     return {
       x: f.x - f.text.ox, y: f.y - f.text.oy,
       value: String(opts.textValue), font: opts.textFont, scale: opts.textScale, spacing: opts.textSpacing, align: opts.textAlign,
-      color: f.text.color.slice(), angle: f.angle, sx: f.sx, sy: f.sy,
+      color: f.text.color.slice(), seed: f.text.seed, angle: f.angle, sx: f.sx, sy: f.sy,
       box, under, over,
     };
   }
@@ -3817,13 +3999,15 @@ const PixelEditor = (() => {
     }
     Object.assign(opts, { textValue: rec.value, textFont: rec.font, textScale: rec.scale, textSpacing: rec.spacing, textAlign: rec.align });
     saveOptions();
-    const t = renderText(rec.color);
+    const seed = rec.seed || 1;
+    const t = renderText(rec.color, seed);
     floating = Object.assign(makeFloating(layer, hole, t.pix, rec.x + t.ox, rec.y + t.oy, t.w, t.h, false),
-      { angle: rec.angle, sx: rec.sx, sy: rec.sy, text: { ox: t.ox, oy: t.oy, color: rec.color.slice() } });
+      { angle: rec.angle, sx: rec.sx, sy: rec.sy, text: { ox: t.ox, oy: t.oy, color: rec.color.slice(), seed } });
     applyFloating();
     front = rec.color.slice();
     showColors();
     showOptions();
+    focusTextInput();
     return true;
   }
 
@@ -3982,6 +4166,7 @@ const PixelEditor = (() => {
     const f = floating;
     floating = null;
     if (f && f.text) {
+      if (textInput && document.activeElement === textInput) textInput.blur();
       const rec = textRecord(f);
       if (rec) f.layer.texts = (f.layer.texts || []).concat(rec).slice(-MAX_TEXTS);   // a new array: the undo snapshots keep the old one
       selection = null;
@@ -4184,7 +4369,7 @@ const PixelEditor = (() => {
     }
     if (tool === 'text') {
       const drag = () => { stroke = { id: event.pointerId, moving: true, start: p, from: { x: floating.x, y: floating.y } }; };
-      if (floating && floating.text && insideFloating(p)) { drag(); return; }   // drag the text that is being written
+      if (floating && floating.text && insideFloating(p)) { drag(); focusTextInput(); return; }   // drag the text that is being written, type on
       const writing = !!(floating && floating.text);
       if (writing) commitFloating();   // a click outside the text: done with it
       const hit = textAt(layer, p);
@@ -4207,6 +4392,7 @@ const PixelEditor = (() => {
       return;
     }
     const color = useBack ? back : front;
+    newJitterSeed();
     if (tool === 'fill' && paintOf('fill') !== 'gradient') { fillAt(p.x, p.y, color); return; }
     if (tool === 'fill') {
       if (!inside(p.x, p.y)) return;
@@ -4764,6 +4950,39 @@ const PixelEditor = (() => {
     return row;
   }
 
+  // Vary (per tool): +- percent of saturation and brightness, 0 = off
+  function jitterOption() {
+    const wrap = element('div', 'px-jitter');
+    const amount = () => (opts.jitters && opts.jitters[tool]) || 0;
+    const set = v => {
+      opts.jitters = Object.assign({}, opts.jitters, { [tool]: v });
+      saveOptions();
+      if (tool === 'text') updateText();
+    };
+    const check = element('label', 'px-check px-option-check');
+    const on = document.createElement('input');
+    on.type = 'checkbox';
+    on.checked = amount() > 0;
+    check.append(on, document.createTextNode(' ' + tr('vary the color a little')));
+    check.title = tr('Every pixel a little lighter or darker, more or less saturated: a solid area looks less flat');
+    wrap.appendChild(check);
+    const row = element('div', 'slider-container');
+    const name = element('span', 'slider-label');
+    name.textContent = tr('Vary');
+    const input = document.createElement('input');
+    input.type = 'range'; input.min = 1; input.max = 20; input.step = 1; input.value = amount() || 5;
+    const value = element('span', 'slider-value');
+    const format = v => '\u00b1' + v + '%';
+    value.textContent = format(input.value);
+    input.title = tr('How much saturation and brightness may change, up and down');
+    input.addEventListener('input', () => { value.textContent = format(input.value); set(Number(input.value)); on.checked = true; row.hidden = false; });
+    row.append(name, input, value);
+    row.hidden = !on.checked;
+    on.addEventListener('change', () => { row.hidden = !on.checked; set(on.checked ? Number(input.value) : 0); });
+    wrap.appendChild(row);
+    return wrap;
+  }
+
   function checkOption(key, label, title) {
     const row = element('label', 'px-check px-option-check');
     const input = document.createElement('input');
@@ -4846,6 +5065,8 @@ const PixelEditor = (() => {
           box.appendChild(rangeOption('gradSteps', 'Steps', 1, 16, 1, v => v < 2 ? tr('smooth') : tr('{0} colors', v)));
           if (opts.gradSteps >= 2) box.appendChild(checkOption('gradDither', 'dither between the steps', 'A pattern of pixels where one step goes over into the next'));
         }
+      } else if (key === 'jitter') {
+        if (paintOf(tool) !== 'gradient') box.appendChild(jitterOption());
       } else if (key === 'shape') box.appendChild(selectOption('shape', 'Shape', [['square', 'Square'], ['round', 'Round']]));
       else if (key === 'flow') box.appendChild(rangeOption('flow', 'Flow', 1, 12, 1, v => String(v)));
       else if (key === 'filled') box.appendChild(checkOption('filled', 'filled', 'Fill the shape with the color'));
@@ -4870,16 +5091,7 @@ const PixelEditor = (() => {
       else if (key === 'moveNote') box.appendChild(note(selection ? 'Drag moves the selected pixels. Arrow keys: one pixel.' : 'No selection: drag moves the whole layer. Arrow keys: one pixel.'));
       else if (key === 'rotateSmooth') box.appendChild(checkOption('rotateSmooth', 'smooth (mixes colors)',
         'Off: every pixel keeps a color of the drawing (sharp pixel art). On: in-between colors and soft edges'));
-      else if (key === 'textValue') {
-        const area = document.createElement('textarea');
-        area.className = 'px-text-field';
-        area.rows = 2;
-        area.value = opts.textValue;
-        area.spellcheck = false;
-        area.title = tr('Enter: a new line');
-        area.addEventListener('input', () => { opts.textValue = area.value; saveOptions(); updateText(); });
-        box.appendChild(area);
-      } else if (key === 'textFont') {
+      else if (key === 'textFont') {
         if (window.PIXEL_FONTS) {
           if (!window.PIXEL_FONTS.some(f => f.name === opts.textFont)) opts.textFont = window.PIXEL_FONTS[0].name;
           box.appendChild(selectOption('textFont', 'Font', window.PIXEL_FONTS.map(f => [f.name, f.name + ' (' + f.lineHeight + ' px)'])));
@@ -4892,8 +5104,10 @@ const PixelEditor = (() => {
       else if (key === 'textAlign') box.appendChild(selectOption('textAlign', 'Lines', [['left', 'Left'], ['center', 'Centered'], ['right', 'Right']]));
       else if (key === 'textActions') {
         const live = !!(floating && floating.text);
-        box.appendChild(note(live ? 'Typing changes the text. Drag it to move it. Enter (outside the box), apply, a click outside it or another tool keeps it.'
-          : 'Click the picture where the text goes (its top left corner), in the front color. Click a text written before to change it.'));
+        const textNote = note('');
+        textNote.id = 'pxTextNote';
+        box.appendChild(textNote);
+        showTextNote();
         box.appendChild(buttonRow([
           ['apply', 'Keep the text where it is (Enter)', () => { commitFloating(); setSelection(null); showOptions(); }, !live],
         ]));
@@ -5005,6 +5219,9 @@ const PixelEditor = (() => {
     opts.particle = clamp(Math.round(opts.particle) || 1, 1, MAX_SIZE);
     opts.paints = Object.assign({ fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' }, opts.paints && typeof opts.paints === 'object' ? opts.paints : {});
     opts.lastSeconds = clamp(Math.round(opts.lastSeconds) || 0, 0, 600);
+    const jitters = {};
+    for (const [id, v] of Object.entries(opts.jitters && typeof opts.jitters === 'object' ? opts.jitters : {})) if (typeof v === 'number') jitters[id] = clamp(Math.round(v), 0, 20);
+    opts.jitters = Object.assign({ pencil: 0, spray: 0, line: 0, rect: 0, ellipse: 0, fill: 0, text: 0 }, jitters);
     if (Array.isArray(saved.front)) front = saved.front.slice(0, 3);
     if (Array.isArray(saved.back)) back = saved.back.slice(0, 3);
     if (Array.isArray(saved.recentColors)) recentColors = saved.recentColors.filter(c => fromHex(c)).slice(0, 12);
@@ -5344,8 +5561,30 @@ const PixelEditor = (() => {
     return saveToBoard(fileName);
   }
 
+  // a name for an untitled drawing: adjective, noun and the day (30 November: 3011),
+  // e.g. "Sunny Comet 3011"; one not on the board yet, where possible
+  const NAME_ADJECTIVES = ['Sunny', 'Brave', 'Quiet', 'Lucky', 'Fuzzy', 'Shiny', 'Happy', 'Sleepy', 'Wild', 'Tiny',
+    'Giant', 'Funky', 'Cosmic', 'Electric', 'Golden', 'Silver', 'Neon', 'Velvet', 'Crispy', 'Bouncy',
+    'Dizzy', 'Gentle', 'Jolly', 'Mellow', 'Rapid', 'Secret', 'Swift', 'Witty', 'Glowing', 'Frosty',
+    'Spicy', 'Sparkly', 'Wobbly', 'Curious', 'Hidden', 'Magic', 'Rusty', 'Stormy', 'Sweet', 'Zesty'];
+  const NAME_NOUNS = ['Comet', 'Pixel', 'Otter', 'Rocket', 'Cactus', 'Lantern', 'Dragon', 'Meadow', 'Robot', 'Panda',
+    'Island', 'Wave', 'Falcon', 'Mango', 'Planet', 'Garden', 'Rainbow', 'Tiger', 'Cloud', 'Mushroom',
+    'Volcano', 'Penguin', 'Galaxy', 'Lemon', 'Forest', 'Koala', 'Crystal', 'Ember', 'Fox', 'Harbor',
+    'Moon', 'Orbit', 'Pebble', 'Quokka', 'River', 'Sprout', 'Thunder', 'Walrus', 'Yeti', 'Zebra'];
+  function suggestName() {
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, '0') + String(now.getMonth() + 1).padStart(2, '0');
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    let name = '';
+    for (let tries = 0; tries < 20; tries++) {
+      name = pick(NAME_ADJECTIVES) + ' ' + pick(NAME_NOUNS) + ' ' + day;
+      if (!boardDrawings.some(d => d.name === name)) break;
+    }
+    return name;
+  }
+
   async function saveAs() {
-    const name = (prompt(tr('Save on the board as:'), fileName || tr('Drawing {0}', boardDrawings.length + 1)) || '').trim().slice(0, 40);
+    const name = (prompt(tr('Save on the board as:'), fileName || suggestName()) || '').trim().slice(0, 40);
     if (!name) return false;
     if (!(fileOnBoard && name === fileName) && boardDrawings.some(d => d.name === name)
         && !confirm(tr('A drawing "{0}" is already on the board. Replace it?', name))) return false;
