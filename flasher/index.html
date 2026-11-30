@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang='en'><head><meta charset='utf-8'>
+<title>bright-byte firmware</title>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<meta name='description' content='Connect a bright-byte board (Adafruit MatrixPortal ESP32-S3) over USB and update its firmware from the browser.'>
+<link rel='preload' href='fonts/Doto.woff2' as='font' type='font/woff2' crossorigin>
+<link rel='stylesheet' href='theme.css'>
+<link rel='stylesheet' href='style.css'>
+<!-- theme before the first paint: sorbet (bright) or candy (dark), auto follows the system -->
+<script>try {
+  var pref = localStorage.getItem('flasherTheme') || 'auto';
+  var bright = pref === 'sorbet' || (pref === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = bright ? 'sorbet' : 'candy';
+} catch (e) { document.documentElement.dataset.theme = 'candy'; }</script>
+</head><body>
+
+<header class='site-header'>
+  <button type='button' class='btn settings-wheel' onclick='openSettings()' title='Settings: theme' aria-label='Settings'>&#9881;&#xFE0E;</button>
+  <h1 class='wordmark'><span>bright<span class='wordmark-2'>-byte</span></span></h1>
+  <p class='tagline'><span>firmware updater for the adafruit matrixportal esp32-s3. plug the board in over usb-c, connect, update - right here in the browser, nothing to install.</span></p>
+  <ol class='steps' id='steps'>
+    <li data-step='connect'>1 connect</li>
+    <li data-step='firmware'>2 firmware</li>
+    <li data-step='update'>3 update</li>
+  </ol>
+  <p class='browser-note' id='browserNote' hidden></p>
+</header>
+
+<main>
+<div class='panels'>
+
+  <!-- 1 board -->
+  <section class='control-group' id='panelBoard'>
+    <h2><span class='step-no'>1</span> board</h2>
+    <p class='status' id='boardStatus'>not connected - plug the board in over usb-c, then connect</p>
+    <dl class='facts' id='boardFacts' hidden>
+      <dt>chip</dt><dd id='factChip'>-</dd>
+      <dt>flash</dt><dd id='factFlash'>-</dd>
+      <dt>mac</dt><dd id='factMac'>-</dd>
+      <dt>usb</dt><dd id='factUsb'>-</dd>
+    </dl>
+    <div class='address' id='boardAddress' hidden></div>
+    <div class='button-row'>
+      <button type='button' class='btn btn-primary' id='btnConnect' onclick='connectBoard()'
+        title='Opens the browser list of serial ports. Pick the matrixportal (usb jtag/serial debug unit or esp32-s3). The board is put into its bootloader: the panels stop until you update or disconnect.'>connect board</button>
+      <button type='button' class='btn' id='btnDisconnect' onclick='disconnectBoard()' hidden
+        title='Restarts the board into its firmware and frees the usb port for other programs.'>disconnect</button>
+    </div>
+    <p class='error-text' id='boardError'></p>
+    <p class='hint' id='boardHint'>no board in the list? use a usb-c cable that carries data (not only power). still nothing: hold <b>boot</b>, press <b>reset</b>, let go of <b>boot</b>, then connect again.</p>
+  </section>
+
+  <!-- 2 firmware -->
+  <section class='control-group' id='panelFirmware'>
+    <h2><span class='step-no'>2</span> firmware</h2>
+    <label class='choice' title='A firmware built for this page (tools/build_flasher.py): bootloader, partition table and app, checked against their sha-256 before flashing.'>
+      <input type='radio' name='source' value='release' checked onchange='sourceChanged()'>
+      <span>release from this site<small>built for the matrixportal esp32-s3, without any wifi passwords in it</small></span>
+    </label>
+    <label class='choice' title='A .bin you built yourself, e.g. .pio/build/matrixportal_esp32s3/firmware.bin. Your own build keeps the wifi networks of your secrets.h.'>
+      <input type='radio' name='source' value='file' onchange='sourceChanged()'>
+      <span>own file<small>firmware.bin from platformio, or a merged image</small></span>
+    </label>
+
+    <div id='releaseBox'>
+      <div class='row'>
+        <span class='row-label'>version</span>
+        <select id='buildSelect' onchange='buildChanged()' title='Which build to flash. The web page language is built into the firmware, so pick the language the board should speak.'></select>
+      </div>
+      <dl class='facts' id='buildFacts'>
+        <dt>built</dt><dd id='factBuilt'>-</dd>
+        <dt>page</dt><dd id='factLang'>-</dd>
+        <dt>size</dt><dd id='factSize'>-</dd>
+      </dl>
+      <p class='status' id='manifestStatus'>looking for firmware on this site ...</p>
+    </div>
+
+    <div id='fileBox' hidden>
+      <div class='row'>
+        <span class='row-label'>file</span>
+        <input type='file' id='fileInput' accept='.bin,application/octet-stream' onchange='fileChanged()' title='An esp32-s3 firmware image (.bin). It is checked for the esp image header before anything is written.'>
+      </div>
+      <div class='row'>
+        <span class='row-label'>kind</span>
+        <select id='fileKind' onchange='fileChanged()' title='firmware.bin goes to the first app slot at 0x10000 and the board is told to start it. A merged image (bootloader + partitions + app in one file) starts at 0x0.'>
+          <option value='app'>app only (firmware.bin) - at 0x10000</option>
+          <option value='merged'>merged image - at 0x0</option>
+        </select>
+      </div>
+      <p class='status' id='fileStatus'>no file chosen</p>
+    </div>
+  </section>
+
+  <!-- 3 update -->
+  <section class='control-group' id='panelUpdate'>
+    <h2><span class='step-no'>3</span> update</h2>
+    <label class='choice' title='Writes bootloader, partition table and app. The storage area with drawings, settings and wifi stays as it is.'>
+      <input type='radio' name='mode' value='update' checked onchange='modeChanged()'>
+      <span>update<small>keeps drawings, settings, wifi and the board name</small></span>
+    </label>
+    <label class='choice' title='Erases the whole 8 mb flash first, then writes the firmware. The board starts like a new one: name matrix, own hotspot, no drawings.'>
+      <input type='radio' name='mode' value='fresh' onchange='modeChanged()'>
+      <span>fresh install<small>erases everything on the board first</small></span>
+    </label>
+    <label class='choice' title='Reads the storage area (drawings, settings, wifi, name) over usb and saves it as a .bin file before anything is written. You can write it back in the backup panel.'>
+      <input type='checkbox' id='backupFirst' checked>
+      <span>download a backup first<small>about 20 s more</small></span>
+    </label>
+    <button type='button' class='btn btn-primary btn-wide' id='btnFlash' onclick='flashBoard()' disabled
+      title='Writes the chosen firmware to the connected board, checks every part, then restarts the board.'>update firmware</button>
+    <div id='progressBox' hidden>
+      <div class='progress' title='Everything that is written, all parts together'><div class='progress-bar' id='progressBar'></div><span class='progress-text' id='progressText'></span></div>
+      <ul class='progress-files' id='progressFiles'></ul>
+    </div>
+    <p class='status' id='flashStatus'>connect a board and choose a firmware</p>
+    <p class='error-text' id='flashError'></p>
+  </section>
+
+  <!-- backup -->
+  <section class='control-group' id='panelBackup'>
+    <h2>backup</h2>
+    <p class='hint'>the storage area holds the drawings, the settings, the wifi network entered in the web page and the board name. a backup is a raw copy of it (1.5 mb) and fits back on any bright-byte board.</p>
+    <div class='button-row'>
+      <button type='button' class='btn' id='btnBackup' onclick='downloadBackup()' disabled
+        title='Reads the storage area of the connected board and saves it as a .bin file. Nothing on the board changes.'>download backup</button>
+    </div>
+    <div class='row'>
+      <span class='row-label'>restore</span>
+      <input type='file' id='restoreInput' accept='.bin' onchange='restoreChanged()' title='A backup file from this page (exactly 1.5 mb).'>
+    </div>
+    <div class='button-row'>
+      <button type='button' class='btn' id='btnRestore' onclick='restoreBackup()' disabled
+        title='Writes the chosen backup over the storage area of the connected board. Its current drawings and settings are replaced.'>write backup to board</button>
+    </div>
+    <div class='progress' id='backupProgress' hidden><div class='progress-bar' id='backupBar'></div><span class='progress-text' id='backupText'></span></div>
+    <p class='status' id='backupStatus'>connect a board first</p>
+    <p class='error-text' id='backupError'></p>
+  </section>
+
+  <!-- console -->
+  <section class='control-group wide-group' id='panelConsole'>
+    <h2>console</h2>
+    <pre class='console' id='console' aria-live='polite'></pre>
+    <div class='button-row'>
+      <button type='button' class='btn btn-sm' id='btnListen' onclick='toggleListen()' disabled
+        title='Shows what the running firmware prints over usb (115200 baud): wifi, its address, errors. Not possible while connected for flashing.'>listen</button>
+      <button type='button' class='btn btn-sm' id='btnRestart' onclick='restartBoard()' disabled
+        title='Restarts the board over usb while listening, so its whole start shows here.'>restart board</button>
+      <button type='button' class='btn btn-sm' onclick='clearConsole()' title='Empties the console. Nothing on the board changes.'>clear</button>
+      <button type='button' class='btn btn-sm' onclick='copyConsole()' title='Copies the whole console text, e.g. to send along with a question.'>copy</button>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer>
+  <p>bright-byte - polyform noncommercial 1.0.0. flashing uses <a href='https://github.com/espressif/esptool-js'>esptool-js</a> (apache 2.0). header type: <a href='https://github.com/oliverlalan/Doto'>doto</a> by the doto project authors (<a href='fonts/OFL-Doto.txt'>sil open font license 1.1</a>).</p>
+</footer>
+
+<div class='modal' id='settingsModal' hidden onclick='if (event.target === this) closeSettings()'>
+  <div class='modal-content' role='dialog' aria-labelledby='settingsTitle'>
+    <button type='button' class='modal-close' onclick='closeSettings()' aria-label='Close' title='Close'>x</button>
+    <h2 id='settingsTitle'>settings</h2>
+    <div class='row'>
+      <span class='row-label'>theme</span>
+      <select id='themeSelect' onchange='themeChanged()' title='Sorbet is bright, candy is dark. Auto follows the system setting. Kept in this browser.'>
+        <option value='auto'>auto (system)</option>
+        <option value='sorbet'>sorbet (bright)</option>
+        <option value='candy'>candy (dark)</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<script src='md5.js'></script>
+<script src='app.js'></script>
+</body></html>

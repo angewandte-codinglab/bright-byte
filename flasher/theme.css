@@ -1,0 +1,106 @@
+/*
+ * Look of the firmware updater: the Terminal shape (square corners, hairlines,
+ * system monospace, lowercase, no shadows, no glow) in two colorings taken from
+ * web/themes.css: sorbet (bright) and candy (dark). Every look decision is a
+ * token here; style.css only uses tokens.
+ *
+ * Doto (dot-matrix display face, SIL Open Font License 1.1, fonts/OFL-Doto.txt)
+ * is used for the big header only. The file is a Latin subset of
+ * tools/fonts-src/Doto.ttf, both variation axes (wght, ROND) kept.
+ */
+
+@font-face {
+    font-family: 'Doto';
+    src: url('fonts/Doto.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    /* typography */
+    --font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --font-display: 'Doto', var(--font-family);
+    --font-size: 13px;
+    --font-size-small: 12px;
+    --font-size-tiny: 10px;
+    --font-size-wordmark: clamp(46px, 13vw, 128px);
+    --wordmark-weight: 900;
+    --wordmark-round: 100;          /* Doto ROND axis: 0 = square dots, 100 = round dots */
+    --text-transform: lowercase;
+    --letter-spacing: 0.03em;
+    --heading-weight: normal;
+
+    /* shape & motion */
+    --radius: 0;
+    --border-w: 1px;
+    --transition: background 0.06s linear, border-color 0.06s linear, color 0.06s linear;
+
+    /* glyphs */
+    --char-collapsed: "+";
+    --char-expanded: "-";
+
+    /* candy (dark) - also the fallback before the theme script ran */
+    --bg-page: #1b1426;
+    --bg-panel: #22192f;
+    --bg-control: #2b2039;
+    --bg-control-hover: #3a2b4d;
+    --bg-control-active: #4a3762;
+    --bg-modal: #22192f;
+    --bg-console: #160f20;
+    --backdrop: rgba(10, 6, 16, 0.6);
+    --text-primary: #f3eaff;
+    --text-secondary: #b9a6d6;
+    --text-muted: #7a6896;
+    --border: #3d2f52;
+    --border-subtle: #2b2039;
+    --border-hover: #ff5fc8;
+    --accent: #ff5fc8;
+    --accent-hover: #ff85d6;
+    --accent-active: #e04aae;
+    --accent-contrast: #1b1426;
+    --accent-2: #8fd3ff;
+    --io: #2b2039;
+    --io-hover: #3a2b4d;
+    --io-contrast: #f3eaff;
+    --active: #3dff8f;
+    --warn: #ffe066;
+    --ok: #3dff8f;                  /* status only: connected, done */
+    --bad: #ff6b7a;                 /* status only: failed, not connected */
+    --wait: #ffe066;                /* status only: busy */
+    --wordmark: #f3eaff;
+    --wordmark-2: #ff5fc8;
+    --dot-off: #2f2342;             /* unlit dots of the header matrix */
+}
+
+:root[data-theme='sorbet'] {
+    --bg-page: #fff3f8;
+    --bg-panel: #ffffff;
+    --bg-control: #fbe3ee;
+    --bg-control-hover: #f6cfe0;
+    --bg-control-active: #f0bad2;
+    --bg-modal: #ffffff;
+    --bg-console: #fff8fb;
+    --backdrop: rgba(58, 35, 64, 0.35);
+    --text-primary: #3a2340;
+    --text-secondary: #7a5872;
+    --text-muted: #b28aa6;
+    --border: #ebc3d6;
+    --border-subtle: #f6dbe7;
+    --border-hover: #e0007a;
+    --accent: #e0007a;
+    --accent-hover: #ff1a90;
+    --accent-active: #b80064;
+    --accent-contrast: #ffffff;
+    --accent-2: #1f7fe0;
+    --io: #fbe3ee;
+    --io-hover: #f6cfe0;
+    --io-contrast: #3a2340;
+    --active: #e0007a;
+    --warn: #e05a00;
+    --ok: #1a8f50;
+    --bad: #c62828;
+    --wait: #a86b00;
+    --wordmark: #3a2340;
+    --wordmark-2: #e0007a;
+    --dot-off: #f6dbe7;
+}

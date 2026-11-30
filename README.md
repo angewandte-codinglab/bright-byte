@@ -39,6 +39,14 @@ on the panels live, over a WebSocket stream.
 
 The patched Protomatter is part of the project (`lib/Adafruit_Protomatter`), so it builds on any computer without extra setup. In the Arduino IDE open `Matrix.ino`, board *Adafruit MatrixPortal ESP32-S3*, *USB CDC On Boot: Enabled*, *PSRAM: OPI PSRAM*, install Adafruit GFX, Adafruit BusIO and ArduinoJson 7, and copy `lib/Adafruit_Protomatter` into your Arduino `libraries` folder (not the stock Protomatter).
 
+### Updating from the browser (flasher/)
+`flasher/` is a small website that updates a board over USB without installing anything: plug the board in, open the page in Chrome, Edge or Opera on a computer, *connect board*, *update firmware*. It uses Web Serial and esptool-js, writes bootloader, partition table, otadata and app (the drawings, settings, WiFi and name in the storage area stay), can download a backup of the storage first and write it back, and afterwards listens on USB for the board's address. *Fresh install* erases everything first. Themes: sorbet (bright) and candy (dark).
+
+1. `python3 tools/build_flasher.py` builds the firmware once per page language with a public `secrets.h` (no WiFi networks: the board opens its own network and the WiFi is entered in its web page) and puts it with `flasher/firmware/manifest.json` (your `secrets.h` and `web_page.h` are put back afterwards). `flasher/firmware/` is not in git.
+2. Host the `flasher/` folder on any HTTPS static host (Web Serial needs HTTPS), or test locally: `python3 -m http.server -d flasher 8000`, then http://localhost:8000. `?mock` (or opening `index.html` from disk) runs the page against a pretend board.
+
+Without a release on the site, *own file* flashes a `firmware.bin` from `.pio/build/matrixportal_esp32s3/` (or a merged image).
+
 ### Testing the web page locally
 `python3 tools/serve_page.py --board matrix3479.local`, then open http://localhost:8000 (without `--board`: drawing, tools and layers work, the board's parts give an error). When it is right: `python3 tools/build_web_page.py` and flash.
 
