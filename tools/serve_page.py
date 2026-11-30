@@ -36,6 +36,7 @@ ROUTES = {
     "/style.css": ("PAGE_CSS", "text/css; charset=utf-8"),
     "/app.js": ("PAGE_JS", "application/javascript; charset=utf-8"),
     "/fonts.js": ("PAGE_FONTS", "application/javascript; charset=utf-8"),
+    "/licenses": ("PAGE_LICENSES", "text/plain; charset=utf-8"),
 }
 # headers that belong to one connection, not passed on
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",

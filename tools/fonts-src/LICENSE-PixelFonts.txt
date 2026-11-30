@@ -2,11 +2,13 @@ Bitmap / pixel fonts used by tools/make_fonts.py (bitmap fonts are taken as is; 
 their native pixel size, never smoothed). Chosen from the "classic" and "signage" kits of the bitmap-fonts catalogue.
 
 SIL Open Font License 1.1 (full text in fonts-src/OFL.txt, https://openfontlicense.org)
-  Press Start 2P        Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net)
+  Press Start 2P        Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net),
+                        with Reserved Font Name "Press Start 2P"
   Silkscreen            Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen)
   Jacquard 12 / 24      Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jacquard)
   VT323                 Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
   Bitcount Grid Single  Copyright 2024 The Bitcount Project Authors (https://github.com/petrvanblokland/TYPETR-Bitcount)
+                        ("Bitcount is a trademark of TYPETR | Buro Petr van Blokland + Claudia Mens")
   Doto                  Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
   Terminus Font         Copyright (C) 2020 Dimitar Toshkov Zhekov, Reserved Font Name "Terminus Font"
                         (fonts-src/LICENSE-Terminus.txt)
@@ -15,11 +17,16 @@ Public domain
   misc-fixed 6x13, 6x13B, 7x13B, 9x18B   X11 misc-fixed fonts ("Public domain font. Share and enjoy.")
   Bedstead (bedstead.c)                  Ben Harris and Simon Tatham, CC0; SAA5050 glyphs by Mullard (see the file header)
 
-MIT
-  Tom Thumb 4x6         Brian J. Swetland, Robey Pointer (via rpi-rgb-led-matrix / u8g2)
+3-clause BSD + MIT (texts in THIRD_PARTY_LICENSES, section 6)
+  Tom Thumb 4x6         Robey Pointer's version (MIT, as the font file states) of the 3x5 font by Brian J. Swetland
+                        and Vassilii Khachaturov (3-clause BSD) (via rpi-rgb-led-matrix / u8g2)
 
 BSD 2-Clause
   Spleen 8x16           Copyright (c) 2018-2026, Frederic Cambus (fonts-src/LICENSE-Spleen.txt)
 
 SIL OFL 1.1 option of the GNU Unifont dual licence
   GNU Unifont 8x16      Roman Czyborra, Paul Hardy and contributors (https://unifoundry.com), trimmed to Latin-1 + Euro
+
+Reserved Font Names: rasterising an OFL font makes a Modified Version, which may not be presented under a Reserved
+Font Name. So the page shows Press Start 2P as "arcade 8x8" and Terminus Font as "console 16 bold" (FONT_LABELS in
+tools/build_web_page.py, and the boot font list in web/index.html); the keys pressstart / terminus stay internal.

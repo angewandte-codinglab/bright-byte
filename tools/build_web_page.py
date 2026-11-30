@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Packs web/index.html, web/style.css + theme.css + themes.css + extras.css + pixels.css and
 web/i18n.js + app.js + pixel_editor.js into web_page.h (PROGMEM strings served by web_server.ino),
-plus PAGE_FONTS (/fonts.js): the pixel fonts for the Text tool.
+plus PAGE_FONTS (/fonts.js): the pixel fonts for the Text tool, and PAGE_LICENSES (/licenses):
+LICENSE + THIRD_PARTY_LICENSES as plain text, so a flashed board carries its license notices.
 
 Run after editing anything in web/:
 python3 tools/build_web_page.py              English (the default)
@@ -28,6 +29,11 @@ def read(name):
 # glyph, Latin-1 0x20 - 0xFF: offset (2, little end), w, h, advance, xo, yo
 # (signed), both base64.
 
+# The name the page shows for a font, where it may not be the font's own: an OFL font with a Reserved Font Name
+# becomes a Modified Version when it is rasterised, and a Modified Version may not be shown under that name
+# (tools/fonts-src/LICENSE-PixelFonts.txt). The key (name) stays, so saved settings and drawings keep working.
+FONT_LABELS = {"pressstart": "arcade 8x8", "terminus": "console 16 bold"}
+
 def pixel_fonts_js():
     import base64, json
     small = (root / "pixel_fonts_builtin.h").read_text(encoding="utf-8")
@@ -48,7 +54,7 @@ def pixel_fonts_js():
         return bits, table
     fonts = []
     def add(name, line_height, ascent, descent, bits, table):
-        fonts.append({"name": name, "lineHeight": line_height, "ascent": ascent, "descent": descent,
+        fonts.append({"name": name, "label": FONT_LABELS.get(name, name), "lineHeight": line_height, "ascent": ascent, "descent": descent,
                       "bits": base64.b64encode(bytes(bits)).decode(), "glyphs": base64.b64encode(bytes(table)).decode()})
     empty = (0, 0, 0, 0, 0, [])
     # 5x7: 5 columns, bit 0 = top row, rows 0 - 6 above the baseline, row 7 for tails
@@ -72,7 +78,13 @@ def pixel_fonts_js():
         add(name, int(line_height), int(ascent), int(descent), bits, table)
     return "window.PIXEL_FONTS = " + json.dumps(fonts, separators=(",", ":")) + ";\n"
 
-# what the board serves: / (PAGE_HTML), /style.css, /app.js, /fonts.js
+# LICENSE and THIRD_PARTY_LICENSES, served by the board as /licenses (text/plain)
+def licenses_text():
+    rule = "\n\n" + "#" * 78 + "\n\n"
+    return (root / "LICENSE").read_text(encoding="utf-8").rstrip("\n") + rule + \
+           (root / "THIRD_PARTY_LICENSES").read_text(encoding="utf-8")
+
+# what the board serves: / (PAGE_HTML), /style.css, /app.js, /fonts.js, /licenses
 # (also used by tools/serve_page.py, the local test server)
 DEFAULT_LANG = "en"
 
@@ -92,6 +104,7 @@ def page_parts(lang=DEFAULT_LANG):
         "PAGE_CSS": read("style.css") + "\n" + read("theme.css") + "\n" + read("themes.css") + "\n" + read("extras.css") + "\n" + read("pixels.css"),
         "PAGE_JS": language_js(lang) + "\n" + read("i18n.js") + "\n" + read("app.js") + "\n" + read("pixel_editor.js"),
         "PAGE_FONTS": pixel_fonts_js(),
+        "PAGE_LICENSES": licenses_text(),
     }
 
 # text the board itself draws on the panels (the built-in 5x7 font), per language

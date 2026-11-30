@@ -252,6 +252,8 @@ Browser; Speichern legt sie auf dem Board ab, für jeden Browser.`,
   'Shown: the login the page asks for. Board id and matrix + id are the default (used only when Web page login is on). Another user and password: always asked, by the page, the API and updates over WiFi. Empty user: the default again.':
     'Angezeigt: die Anmeldung, nach der die Seite fragt. Board-ID und matrix + ID sind der Standard (nur verwendet, wenn „Anmeldung für die Webseite“ an ist). Ein anderer Benutzer und ein anderes Passwort: werden immer abgefragt, von der Seite, der API und bei Updates über WLAN. Leerer Benutzer: wieder der Standard.',
   'Save and restart the board': 'Speichern und Board neu starten',
+  'Licenses': 'Lizenzen',
+  ': bright-byte (PolyForm Noncommercial 1.0.0) and the libraries and fonts in it.': ': bright-byte (PolyForm Noncommercial 1.0.0) und die Bibliotheken und Schriften darin.',
   'Download picture (.png)': 'Download Bild (.png)',
   'The LEDs that are off become transparent instead of black': 'Die LEDs, die aus sind, werden durchsichtig statt schwarz',
   'Black pixels see-through': 'Schwarze Pixel durchsichtig',
