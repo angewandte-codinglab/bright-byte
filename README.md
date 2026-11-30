@@ -1,9 +1,6 @@
 # bright-byte
 
-A pixel editor for stacked HUB75 64x32 LED panels, driven by an Adafruit
-MatrixPortal ESP32-S3. You draw in a web page at **http://matrixNNNN.local**
-(NNNN = the board's 4-digit id, shown on the boot screen) and the picture appears
-on the panels live, over a WebSocket stream.
+bright-byte is a pixel paint project for LED panels, driven by a microcontroller. You draw in your browser and the picture appears on the panels in nearly realtime. No cables needed! (Except for powering the board…) Designed as a tool to explore the aesthetics and materiality of LED screens and pixel art. 
 
 ![The pixel editor in the web page](media/sorbet.png)
 
