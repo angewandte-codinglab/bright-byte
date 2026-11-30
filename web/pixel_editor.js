@@ -2248,7 +2248,7 @@ const PixelEditor = (() => {
       } else if (key === 'textFont') {
         if (window.PIXEL_FONTS) {
           if (!window.PIXEL_FONTS.some(f => f.name === opts.textFont)) opts.textFont = window.PIXEL_FONTS[0].name;
-          box.appendChild(selectOption('textFont', 'Font', window.PIXEL_FONTS.map(f => [f.name, f.name + ' (' + f.lineHeight + ' px)'])));
+          box.appendChild(selectOption('textFont', 'Font', window.PIXEL_FONTS.map(f => [f.name, (f.label || f.name) + ' (' + f.lineHeight + ' px)'])));
         } else {
           box.appendChild(note(fontsFailed ? 'The fonts could not be loaded from the board.' : 'Loading the fonts ...'));
           if (!fontsFailed) loadFonts().then(() => { if (tool === 'text') showOptions(); }, () => { if (tool === 'text') showOptions(); });

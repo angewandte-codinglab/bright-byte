@@ -395,6 +395,8 @@ void setupWebServer() {
   routePage("/app.js", "application/javascript", PAGE_JS);
   // the pixel fonts, only fetched when the pixel editor's Text tool is used
   routePage("/fonts.js", "application/javascript", PAGE_FONTS);
+  // LICENSE + THIRD_PARTY_LICENSES: the notices that have to travel with a flashed board
+  routePage("/licenses", "text/plain; charset=utf-8", PAGE_LICENSES);
   route("/state", HTTP_GET, handleState);
   route("/device", HTTP_GET, handleDevice);
   route("/device/save", HTTP_POST, handleDeviceSave);

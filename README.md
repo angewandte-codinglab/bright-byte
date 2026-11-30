@@ -111,9 +111,19 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 
 ## License
 
+SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
 bright-byte is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it
 for noncommercial purposes (personal, hobby, research, education, charities) as long as you keep the license and the
 line `Required Notice: Copyright 2026 Jonas Bohatsch`. Commercial use needs a separate permission from the author.
+bright-byte is not "open source" in the OSI sense, because of the noncommercial condition.
 
 The libraries and fonts it contains keep their own licenses (BSD, MIT, SIL OFL, public domain), listed in
-[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). Two OFL fonts have a Reserved Font Name and are shown under another
+name on the page: Press Start 2P as "arcade 8x8", Terminus Font as "console 16 bold".
+
+**Passing on a flashed board or a firmware file:** every board serves LICENSE and THIRD_PARTY_LICENSES at
+`http://<board>/licenses` (Settings > Licenses). Point the person to that page or hand them the two files, and tell
+them where the source is (this repository; see THIRD_PARTY_LICENSES, section 5).
+
+Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

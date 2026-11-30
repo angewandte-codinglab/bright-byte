@@ -7,14 +7,14 @@ check afterwards.
 
 ## Where the code is
 
-- Repo: `/Users/jns/Developer/others/Adafruit_Protomatter`
+- Repo: `<path to your Adafruit_Protomatter clone>`
 - Branch: **`s3-short-bitplanes`** (local only, not pushed, not upstream)
 - Changes: `src/core.c` (new row handler under `_PM_SHORT_PLANES`),
   `src/arch/esp32-s3.h` (DMA start/wait split, cycle-count timing)
 - Test sketch: `examples/refresh_test/refresh_test.ino`
 
 Before using it, check the repo is on that branch:
-`git -C /Users/jns/Developer/others/Adafruit_Protomatter branch --show-current`.
+`git -C <path to your Adafruit_Protomatter clone> branch --show-current`.
 If someone checks out `master`, every project built against this folder quietly
 falls back to the old timing.
 
@@ -72,10 +72,10 @@ RAM steady, the panel looked good to the user (dim colours not checked separatel
    uses `~/Documents/Arduino/libraries/Adafruit_Protomatter` (an older v1.7.1),
    which does **not** have this change. Pick one:
    - **arduino-cli, per project (preferred, nothing global changes):** add
-     `--library /Users/jns/Developer/others/Adafruit_Protomatter` to
+     `--library <path to your Adafruit_Protomatter clone>` to
      `arduino-cli compile`. Board: `esp32:esp32:adafruit_matrixportal_esp32s3`.
    - **PlatformIO:** in `platformio.ini`,
-     `lib_deps = symlink:///Users/jns/Developer/others/Adafruit_Protomatter`
+     `lib_deps = symlink://<path to your Adafruit_Protomatter clone>`
      (remove any registry `adafruit/Adafruit Protomatter` entry). **Also switch
      the platform to Arduino core 3**: PlatformIO's `espressif32@6.x` is core 2.x
      (ESP-IDF 4.4), where the new timing is silently *not* compiled in. Use
@@ -132,7 +132,7 @@ Compile with `PROTOMATTER_NO_SHORT_PLANES` defined, for C *and* C++:
 
 ```
 arduino-cli compile -b esp32:esp32:adafruit_matrixportal_esp32s3 \
-  --library /Users/jns/Developer/others/Adafruit_Protomatter \
+  --library <path to your Adafruit_Protomatter clone> \
   --build-property "compiler.c.extra_flags=-DPROTOMATTER_NO_SHORT_PLANES" \
   --build-property "compiler.cpp.extra_flags=-DPROTOMATTER_NO_SHORT_PLANES" \
   <sketch>

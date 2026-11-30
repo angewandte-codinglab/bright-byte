@@ -822,7 +822,7 @@ async function mockRequest(method, path, body) {
   await new Promise(resolve => setTimeout(resolve, 40));
   switch (path) {
     case '/api/info': return { host: 'mock', mock: true, defaults: mockBaked,
-      fonts: [['default', 'default 5x7'], ['tomthumb', 'tom thumb 3x5'], ['silkscreen', 'silkscreen'], ['pressstart', 'press start 8x8']] };
+      fonts: [['default', 'default 5x7'], ['tomthumb', 'tom thumb 3x5'], ['silkscreen', 'silkscreen'], ['pressstart', 'arcade 8x8']] };
     case '/api/boot': return mockBoot();
     case '/api/boot/tune':
       if (body.palette) {

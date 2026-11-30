@@ -7,12 +7,38 @@
    rows 0 - 6 above the baseline, row 7 for the tails of g j p q y.
 
    FONT_3X5: Fonts/TomThumb.h, the 3x5 font by Brian J. Swetland and
-   Vassilii Khachaturov (3-clause BSD license: copyright 1999 Brian J.
-   Swetland, copyright 1999 Vassilii Khachaturov, portions copyright Dan
-   Marks. All rights reserved. Redistribution and use in source and binary
-   forms, with or without modification, are permitted provided that the
-   copyright notice, the conditions and this disclaimer are kept. THIS
-   SOFTWARE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY.)
+   Vassilii Khachaturov, under the 3-clause BSD license:
+
+     Copyright 1999 Brian J. Swetland
+     Copyright 1999 Vassilii Khachaturov
+     Portions (of vt100.c/vt100.h) copyright Dan Marks
+
+     All rights reserved.
+
+     Redistribution and use in source and binary forms, with or without
+     modification, are permitted provided that the following conditions
+     are met:
+     1. Redistributions of source code must retain the above copyright
+        notice, this list of conditions, and the following disclaimer.
+     2. Redistributions in binary form must reproduce the above copyright
+        notice, this list of conditions, and the following disclaimer in the
+        documentation and/or other materials provided with the distribution.
+     3. The name of the authors may not be used to endorse or promote products
+        derived from this software without specific prior written permission.
+
+     THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+     IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+     OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+     IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
+     INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+     NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+     DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+     THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+     (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+     THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+   FONT_5X7 is under the Adafruit GFX Library's BSD license (text in
+   THIRD_PARTY_LICENSES).
    Per character: how far the next one starts (2 - 4 pixels), then 6 rows
    from the top, bit 2 = left column; rows 0 - 4 above the baseline,
    row 5 for tails.
