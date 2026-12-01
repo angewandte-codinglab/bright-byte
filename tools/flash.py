@@ -18,9 +18,12 @@ Usage (from the project folder):
   python3 tools/flash.py --lang de           the web page in German (default: English); only that language goes onto the board
   python3 tools/flash.py --host matrix8776.local --set-boot-color blue   only change the boot color (no restart)
 
-Every flash gives the board a new random name matrixNNNN (reachable at matrixNNNN.local);
-the ids are kept in tools/board_ids.json so no two of the 10 boards share one
-(--keep-name skips this). With the id the board also gets its boot screen color,
+A board keeps its id (matrixNNNN) and boot screen color over every flash: both are
+in /device.json in the board's storage, which flashing never touches. Only a board
+without an id yet (a new one, --no-backup, or a name without 4 digits at the end)
+gets a new random name matrixNNNN (reachable at matrixNNNN.local); --new-name forces
+one. The ids are kept in tools/board_ids.json so no two of the 10 boards share one
+(--keep-name never gives one). With a new id the board also gets its boot screen color,
 picked at random before flashing and fixed from then on: white, blue, forest or
 gold (one color, the list is in boot_defaults.h), about 1 in 5 boards "mixed"
 (all of them); --boot-color NAME
@@ -181,6 +184,16 @@ def backup(board, folder):
     print(f"backup: {folder} ({len(drawings)} drawings)")
 
 
+def current_identity(folder):
+    """(name, boot color) of the board from its backup, when its name ends in a
+    4-digit id (matrix3479); None for a board without an id."""
+    device = read(folder, "device.json", {})
+    name = device.get("name", "")
+    if not re.search(r"\d{4}$", name):
+        return None
+    return name, device.get("bootColor", "")
+
+
 def board_drawings(board):
     """The pixel editor's drawings on the board ([] for firmware from before the pixel editor)."""
     try:
@@ -301,7 +314,8 @@ def main():
     parser.add_argument("--ota", action="store_true", help="flash over WiFi")
     parser.add_argument("--host-ip", help="with --ota: this computer's IP, as espota.py -I")
     parser.add_argument("--no-backup", action="store_true")
-    parser.add_argument("--keep-name", action="store_true", help="do not give the board a new matrixNNNN name")
+    parser.add_argument("--keep-name", action="store_true", help="never give the board a new matrixNNNN name (also not a new board)")
+    parser.add_argument("--new-name", action="store_true", help="give the board a new matrixNNNN name even if it has one")
     parser.add_argument("--boot-color", "--board-color", dest="boot_color", choices=BOOT_COLORS + ("mixed",),
                         help="the boot screen color for the new id (default: picked at random)")
     parser.add_argument("--set-boot-color", choices=BOOT_COLORS + ("mixed",),
@@ -353,10 +367,14 @@ def main():
             print("Say which USB port with --port (found: %s)" % (", ".join(ports) or "none"))
             return 1
         command += ["--upload-port", ports[0]]
-    boot_color = None if args.keep_name else (args.boot_color or pick_boot_color())
-    board_id = None if args.keep_name else new_board_id(boot_color)
+    current = current_identity(folder) if not args.no_backup else None
+    give_id = not args.keep_name and (args.new_name or not current)
+    boot_color = (args.boot_color or pick_boot_color()) if give_id else None
+    board_id = new_board_id(boot_color) if give_id else None
     if board_id:
         print(f"new id for this board: matrix{board_id}, boot color {boot_color}")
+    elif current:
+        print(f"the board keeps its id {current[0]} and boot color {current[1] or '(its own)'}")
     if subprocess.run(command, cwd=ROOT, env=environment).returncode != 0:
         print(f"FLASHING FAILED. The backup is in {folder}.")
         return 1
@@ -374,7 +392,7 @@ def main():
         restore(board, folder)
     if board_id:
         rename(board, board_id, boot_color)
-    elif args.boot_color:   # --keep-name: only the color
+    elif args.boot_color:   # the board keeps its id: only the color
         set_boot_color(board, args.boot_color)
     print("done")
     return 0

@@ -94,17 +94,12 @@
   <!-- 3 update -->
   <section class='control-group' id='panelUpdate'>
     <h2><span class='step-no'>3</span> update</h2>
-    <label class='choice' title='Writes bootloader, partition table and app. The storage area with drawings, settings and wifi stays as it is.'>
-      <input type='radio' name='mode' value='update' checked onchange='modeChanged()'>
-      <span>update<small>keeps drawings, settings, wifi and the board name</small></span>
-    </label>
-    <label class='choice' title='Erases the whole 8 mb flash first, then writes the firmware. The board starts like a new one: name matrix, own hotspot, no drawings.'>
-      <input type='radio' name='mode' value='fresh' onchange='modeChanged()'>
-      <span>fresh install<small>erases everything on the board first</small></span>
-    </label>
-    <label class='choice' title='Reads the storage area (drawings, settings, wifi, name) over usb and saves it as a .bin file before anything is written. You can write it back in the backup panel.'>
+    <p class='keep-note' title='The storage area (0x670000, 1.5 mb) holds the drawings and /device.json with the id (matrixNNNN) and boot color. The update writes only bootloader, partition table, otadata and app.'>
+      the update never writes to the storage: drawings, settings, wifi, <b>id</b> and <b>boot color</b> stay on the board. the storage is copied before the update and checked after it; if anything differs, the copy is written back.
+    </p>
+    <label class='choice' title='Also saves the copy of the storage as a .bin file on this computer. You can write it back in the backup panel, also on another board.'>
       <input type='checkbox' id='backupFirst' checked>
-      <span>download a backup first<small>about 20 s more</small></span>
+      <span>save the copy as a backup file too</span>
     </label>
     <button type='button' class='btn btn-primary btn-wide' id='btnFlash' onclick='flashBoard()' disabled
       title='Writes the chosen firmware to the connected board, checks every part, then restarts the board.'>update firmware</button>
@@ -119,7 +114,7 @@
   <!-- backup -->
   <section class='control-group' id='panelBackup'>
     <h2>backup</h2>
-    <p class='hint'>the storage area holds the drawings, the settings, the wifi network entered in the web page and the board name. a backup is a raw copy of it (1.5 mb) and fits back on any bright-byte board.</p>
+    <p class='hint'>the storage area holds the drawings, the settings, the wifi network entered in the web page and the board's id and boot color. a backup is a raw copy of it (1.5 mb) and fits back on any bright-byte board.</p>
     <div class='button-row'>
       <button type='button' class='btn' id='btnBackup' onclick='downloadBackup()' disabled
         title='Reads the storage area of the connected board and saves it as a .bin file. Nothing on the board changes.'>download backup</button>

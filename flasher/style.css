@@ -176,6 +176,9 @@ select:focus, input:focus-visible, button:focus-visible { outline: none; border-
 .choice input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
 .choice small { display: block; color: var(--text-secondary); font-size: var(--font-size-small); }
 
+.keep-note { margin: 0 0 10px; padding: 8px 10px; border-left: 2px solid var(--ok); background: var(--bg-control); color: var(--text-secondary); }
+.keep-note b { color: var(--text-primary); font-weight: normal; }
+
 .hint { color: var(--text-muted); font-size: var(--font-size-small); margin: 8px 0; }
 
 /* ---------------- buttons ---------------- */
