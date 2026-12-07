@@ -283,6 +283,30 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .modal-close { float: right; padding: 0 6px; background: none; border: none; color: var(--text-muted); font-size: 18px; line-height: 1; }
 .modal-close:hover { color: var(--text-primary); }
 
+/* ---------------- unbrick guide ---------------- */
+
+.guide .good-news { margin-bottom: 15px; border-left: 2px solid var(--ok); }
+.guide h2 { cursor: default; }
+.guide h2::before { content: none; }
+.guide p { margin: 8px 0; }
+.guide ol { margin: 8px 0; padding-left: 22px; }
+.guide li { margin: 6px 0; }
+.guide li::marker { color: var(--text-muted); }
+.guide b { font-weight: normal; color: var(--accent); }
+.guide code { color: var(--text-primary); background: var(--bg-control); padding: 0 4px; }
+pre.cmd {
+    margin: 6px 0 12px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    background: var(--bg-console);
+    border: var(--border-w) solid var(--border);
+    color: var(--text-primary);
+    font-size: var(--font-size-small);
+    text-transform: none;
+    white-space: pre;
+}
+.danger { color: var(--bad); border: var(--border-w) solid var(--bad); padding: 0 4px; white-space: nowrap; }
+
 footer {
     max-width: 1500px;
     margin: 0 auto;

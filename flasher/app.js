@@ -579,6 +579,10 @@ async function flashBoard() {
         }
         advice += ' unplug the board, plug it in again and repeat the update. if it does not start: bootloader by hand (hold boot, press reset, let go of boot) and update again.';
         $('flashError').textContent = advice;
+        const help = document.createElement('a');
+        help.href = 'unbrick.html';
+        help.textContent = ' unbrick guide';
+        $('flashError').append(' more help:', help);
     }
     setBusy(false);
 }

@@ -45,6 +45,8 @@ The patched Protomatter is part of the project (`lib/Adafruit_Protomatter`), so 
 1. `python3 tools/build_flasher.py` builds the firmware once per page language with a public `secrets.h` (no WiFi networks: the board opens its own network and the WiFi is entered in its web page) and puts it with `flasher/firmware/manifest.json` (your `secrets.h` and `web_page.h` are put back afterwards). `flasher/firmware/` is not in git.
 2. Host the `flasher/` folder on any HTTPS static host (Web Serial needs HTTPS), or test locally: `python3 -m http.server -d flasher 8000`, then http://localhost:8000. `?mock` (or opening `index.html` from disk) runs the page against a pretend board.
 
+A board that does not start or does not show up: `flasher/unbrick.html` (also linked on the page) goes through bootloader by hand, failed updates, boot loops, a storage that does not mount, and esptool on the command line, always with a backup of the storage first.
+
 Without a release on the site, *own file* flashes a `firmware.bin` from `.pio/build/matrixportal_esp32s3/` (or a merged image).
 
 ### Testing the web page locally
