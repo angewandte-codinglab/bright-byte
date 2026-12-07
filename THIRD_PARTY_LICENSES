@@ -1,14 +1,15 @@
 THIRD-PARTY LICENSES
 
-bright-byte itself is licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE). That license covers only
-the code written for this project. Everything below was written by others, stays under its own license, and is NOT
-covered by PolyForm: using it commercially is governed by the licenses listed here, not by LICENSE.
+bright-byte itself is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later,
+see LICENSE). That license covers only the code written for this project. Everything below was written by others
+and stays under its own license. The licenses of the libraries allow being combined with the AGPL.
 
 The libraries are permissive (BSD, MIT). The fonts are permissive (BSD, MIT, public domain / CC0) or under the SIL Open
 Font License 1.1. The OFL is share-alike for the fonts only: the font data generated from an OFL font
 (pixel_fonts_more.h, and the PAGE_FONTS part of web_page.h that the board serves as /fonts.js) stays under the OFL, and
-the data generated from the other fonts stays under their licenses. None of these conditions reaches bright-byte's own
-code.
+the data generated from the other fonts stays under their licenses. The font data is kept apart from the code (own
+files, own license notes): none of these conditions reaches bright-byte's own code, and the AGPL does not reach the
+font data.
 
 The board serves this file together with LICENSE at http://<board>/licenses (Settings > Licenses on the web page).
 
@@ -71,15 +72,21 @@ Contents
 
 5. PASSING ON A FLASHED BOARD OR A FIRMWARE FILE
   A built firmware contains the libraries and fonts above and parts of the Arduino core and ESP-IDF (section 4).
-  Whoever gives a flashed board or a firmware file to someone else:
+  Whoever gives a flashed board or a firmware file to someone else, sold or for free:
   - gives them LICENSE and this file: the board serves both at http://<board>/licenses, or hand them over printed or
     as files;
-  - tells them where the source code is: this repository for bright-byte, and
-    https://github.com/espressif/arduino-esp32 and https://github.com/espressif/esp-idf for the core and ESP-IDF.
-    The Arduino core is LGPL 2.1: the recipient must be able to rebuild the firmware with a changed core, which the
-    complete source code of bright-byte in this repository allows;
-  - keeps to the PolyForm Noncommercial License for bright-byte itself (LICENSE).
+  - gives them the complete source code of exactly that firmware, or a written offer of it, or a link to where it can
+    be downloaded (AGPL-3.0, section 6). For an unchanged release of bright-byte the link to this repository and the
+    version is enough; for a changed one, publish the changes too;
+  - tells them where the source code of the core and ESP-IDF is: https://github.com/espressif/arduino-esp32 and
+    https://github.com/espressif/esp-idf. The Arduino core is LGPL 2.1: the recipient must be able to rebuild the
+    firmware with a changed core, which the complete source code of bright-byte allows;
+  - leaves the board open: the recipient must be able to flash a changed firmware (over USB or WiFi), so no secure
+    boot or flash encryption that locks them out (AGPL-3.0, section 6, "Installation Information").
 
+  Running a changed bright-byte so that other people use it over a network (a board in an exhibition, a server for
+  shared panels) means offering those people the changed source code (AGPL-3.0, section 13). The page links to it
+  under Settings > Licenses; keep that link pointing at your changed code.
 
 6. LICENSE TEXTS
 

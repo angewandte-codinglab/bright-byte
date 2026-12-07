@@ -78,10 +78,20 @@ def pixel_fonts_js():
         add(name, int(line_height), int(ascent), int(descent), bits, table)
     return "window.PIXEL_FONTS = " + json.dumps(fonts, separators=(",", ":")) + ";\n"
 
-# LICENSE and THIRD_PARTY_LICENSES, served by the board as /licenses (text/plain)
+# LICENSE and THIRD_PARTY_LICENSES, served by the board as /licenses (text/plain), behind a short
+# notice with the copyright and where the source code is (AGPL-3.0, section 13)
+SOURCE_URL = "https://github.com/angewandte-codinglab/bright-byte"
+
 def licenses_text():
     rule = "\n\n" + "#" * 78 + "\n\n"
-    return (root / "LICENSE").read_text(encoding="utf-8").rstrip("\n") + rule + \
+    header = ("bright-byte\n"
+              "Copyright (C) 2026 Jonas Bohatsch\n\n"
+              "This program is free software: you can redistribute it and/or modify it under the terms of the\n"
+              "GNU Affero General Public License as published by the Free Software Foundation, either version 3\n"
+              "of the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY.\n\n"
+              "Source code: %s\n"
+              "The full license text follows, then the licenses of the libraries and fonts in this firmware.\n") % SOURCE_URL
+    return header + rule + (root / "LICENSE").read_text(encoding="utf-8").rstrip("\n") + rule + \
            (root / "THIRD_PARTY_LICENSES").read_text(encoding="utf-8")
 
 # what the board serves: / (PAGE_HTML), /style.css, /app.js, /fonts.js, /licenses
