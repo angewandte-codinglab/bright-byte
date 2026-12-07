@@ -2,6 +2,11 @@
 
 Thank you for helping. Bug reports, ideas, drawings, translations, fonts and code are all welcome.
 
+## About the project
+
+bright-byte was initiated and conceived by Jonas Bohatsch and is developed at the Coding Lab of the
+Universität für angewandte Kunst Wien.
+
 ## Licenses of contributions
 
 bright-byte is free and open source software under the AGPL-3.0-or-later (`LICENSE`).
