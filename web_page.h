@@ -6563,7 +6563,9 @@ const char PAGE_FONTS[] PROGMEM = R"rawliteral(window.PIXEL_FONTS = [{"name":"5x
 )rawliteral";
 
 const char PAGE_LICENSES[] PROGMEM = R"rawliteral(bright-byte
-Copyright (C) 2026 Jonas Bohatsch
+Copyright (C) 2026 Coding Lab, Universität für angewandte Kunst Wien
+and the bright-byte contributors
+Initiated and conceived by Jonas Bohatsch
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU Affero General Public License as published by the Free Software Foundation, either version 3
