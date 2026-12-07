@@ -108,19 +108,26 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 
 ## License
 
-SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+SPDX-License-Identifier: AGPL-3.0-or-later
 
-bright-byte is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it
-for noncommercial purposes (personal, hobby, research, education, charities) as long as you keep the license and the
-line `Required Notice: Copyright 2026 Jonas Bohatsch`. Commercial use needs a separate permission from the author.
-bright-byte is not "open source" in the OSI sense, because of the noncommercial condition.
+Copyright (C) 2026 Jonas Bohatsch
 
-The libraries and fonts it contains keep their own licenses (BSD, MIT, SIL OFL, public domain), listed in
+bright-byte is free and open source software under the [GNU Affero General Public License, version 3 or later](LICENSE)
+(AGPL-3.0). In short:
+
+- **Use it for anything:** draw, exhibit, teach, run workshops, build installations, also paid ones. Nothing to ask,
+  nothing to pay.
+- **Change it and share it**, as long as your version stays under the AGPL with its source code open.
+- **Running a changed version for others over a network** (a board in an exhibition people draw on, a server for shared
+  panels): offer those people your changed source code. The page links to the source under Settings > Licenses.
+- **Passing on a flashed board or a firmware file**, sold or for free: hand over the license texts and the source code
+  (or a link to it), and leave the board open for flashing. Every board serves LICENSE and THIRD_PARTY_LICENSES at
+  `http://<board>/licenses`; the details are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), section 5.
+
+The short version above is no substitute for the license text, which is what counts.
+
+The libraries and fonts in bright-byte keep their own licenses (BSD, MIT, SIL OFL, public domain), listed in
 [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). Two OFL fonts have a Reserved Font Name and are shown under another
 name on the page: Press Start 2P as "arcade 8x8", Terminus Font as "console 16 bold".
 
-**Passing on a flashed board or a firmware file:** every board serves LICENSE and THIRD_PARTY_LICENSES at
-`http://<board>/licenses` (Settings > Licenses). Point the person to that page or hand them the two files, and tell
-them where the source is (this repository; see THIRD_PARTY_LICENSES, section 5).
-
-Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
