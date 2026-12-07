@@ -112,22 +112,33 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 Copyright (C) 2026 Jonas Bohatsch
 
-bright-byte is free and open source software under the [GNU Affero General Public License, version 3 or later](LICENSE)
-(AGPL-3.0). In short:
+bright-byte is free and open source software under the
+[GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later). In short:
 
 - **Use it for anything:** draw, exhibit, teach, run workshops, build installations, also paid ones. Nothing to ask,
   nothing to pay.
 - **Change it and share it**, as long as your version stays under the AGPL with its source code open.
 - **Running a changed version for others over a network** (a board in an exhibition people draw on, a server for shared
-  panels): offer those people your changed source code. The page links to the source under Settings > Licenses.
+  panels): offer those people your changed source code. The page links to the source under Settings > Licenses; keep
+  that link pointing at your changed code.
 - **Passing on a flashed board or a firmware file**, sold or for free: hand over the license texts and the source code
   (or a link to it), and leave the board open for flashing. Every board serves LICENSE and THIRD_PARTY_LICENSES at
   `http://<board>/licenses`; the details are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), section 5.
 
 The short version above is no substitute for the license text, which is what counts.
 
-The libraries and fonts in bright-byte keep their own licenses (BSD, MIT, SIL OFL, public domain), listed in
-[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). Two OFL fonts have a Reserved Font Name and are shown under another
-name on the page: Press Start 2P as "arcade 8x8", Terminus Font as "console 16 bold".
+### Third-party parts
+
+The AGPL covers only the code written for bright-byte. Everything else keeps its own license, listed in
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES):
+
+- **In this repository:** the libraries (BSD, MIT) and the pixel fonts (BSD, MIT, SIL OFL 1.1, public domain / CC0).
+  The font data stays under the font licenses; the AGPL does not reach it. Two OFL fonts have a Reserved Font Name and
+  are shown under another name on the page: Press Start 2P as "arcade 8x8", Terminus Font as "console 16 bold".
+- **In the built firmware:** additionally the Arduino core for the ESP32 (LGPL-2.1) and ESP-IDF (Apache 2.0). Both are
+  downloaded when you build and are not part of this repository. The LGPL asks that whoever gets a firmware can rebuild
+  it with a changed core; the complete AGPL source code of bright-byte makes that possible.
+
+All of these licenses can be combined with the AGPL-3.0.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
