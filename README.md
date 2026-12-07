@@ -106,26 +106,33 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | Ctrl + A / D / X / C / V | Select all / deselect / cut / copy / paste |
 | Delete, Esc | Clear selection, cancel |
 
+## Credits
+
+bright-byte was initiated and conceived by Jonas Bohatsch and is developed at the Coding Lab of the
+Universität für angewandte Kunst Wien.
+
 ## License
 
 SPDX-License-Identifier: AGPL-3.0-or-later
 
-Copyright (C) 2026 Jonas Bohatsch
+Copyright (C) 2026 Coding Lab, Universität für angewandte Kunst Wien and the bright-byte contributors
 
 bright-byte is free and open source software under the
-[GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later). In short:
+[GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later). Summary of the main terms:
 
-- **Use it for anything:** draw, exhibit, teach, run workshops, build installations, also paid ones. Nothing to ask,
-  nothing to pay.
-- **Change it and share it**, as long as your version stays under the AGPL with its source code open.
-- **Running a changed version for others over a network** (a board in an exhibition people draw on, a server for shared
-  panels): offer those people your changed source code. The page links to the source under Settings > Licenses; keep
-  that link pointing at your changed code.
-- **Passing on a flashed board or a firmware file**, sold or for free: hand over the license texts and the source code
-  (or a link to it), and leave the board open for flashing. Every board serves LICENSE and THIRD_PARTY_LICENSES at
-  `http://<board>/licenses`; the details are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), section 5.
+- **Use:** bright-byte may be used for any purpose, including commercial and institutional use, without permission or
+  fees.
+- **Modification and distribution:** modified versions may be distributed under the AGPL-3.0-or-later, together with
+  their complete source code.
+- **Network use:** whoever runs a modified version that others use over a network (for example a board in an
+  exhibition or a server for shared panels) must offer these users the modified source code (AGPL section 13). The
+  web page links to the source under Settings > Licenses; this link has to point to the modified code.
+- **Distribution of boards or firmware files**, whether sold or free of charge: the recipient receives the license
+  texts and the complete source code or a link to it, and must be able to install modified firmware on the board
+  (AGPL section 6). Every board serves LICENSE and THIRD_PARTY_LICENSES at `http://<board>/licenses`; details are in
+  [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), section 5.
 
-The short version above is no substitute for the license text, which is what counts.
+This summary does not replace the license text; only the license text is legally binding.
 
 ### Third-party parts
 
