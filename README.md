@@ -106,6 +106,11 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | Ctrl + A / D / X / C / V | Select all / deselect / cut / copy / paste |
 | Delete, Esc | Clear selection, cancel |
 
+## Credits
+
+bright-byte was initiated and conceived by Jonas Bohatsch and is developed at the Coding Lab of the
+Universität für angewandte Kunst Wien.
+
 ## License
 
 SPDX-License-Identifier: AGPL-3.0-or-later
