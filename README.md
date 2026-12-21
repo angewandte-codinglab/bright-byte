@@ -149,3 +149,5 @@ The AGPL covers only the code written for bright-byte. Everything else keeps its
 All of these licenses can be combined with the AGPL-3.0.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Created and maintained with the help of agentic ai coding tools.
