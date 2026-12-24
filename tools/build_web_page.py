@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packs web/index.html, web/style.css + theme.css + themes.css + extras.css + pixels.css and
+"""Packs web/index.html, web/style.css + theme.css + themes.css + extras.css + wordmark.css + pixels.css and
 web/i18n.js + app.js + pixel_editor.js into web_page.h (PROGMEM strings served by web_server.ino),
 plus PAGE_FONTS (/fonts.js): the pixel fonts for the Text tool, and PAGE_LICENSES (/licenses):
 LICENSE + THIRD_PARTY_LICENSES as plain text, so a flashed board carries its license notices.
@@ -113,7 +113,7 @@ def language_js(lang):
 def page_parts(lang=DEFAULT_LANG):
     return {
         "PAGE_HTML": read("index.html").replace("<html lang='en'>", "<html lang='%s'>" % lang, 1),
-        "PAGE_CSS": read("style.css") + "\n" + read("theme.css") + "\n" + read("themes.css") + "\n" + read("extras.css") + "\n" + read("pixels.css"),
+        "PAGE_CSS": read("style.css") + "\n" + read("theme.css") + "\n" + read("themes.css") + "\n" + read("extras.css") + "\n" + read("wordmark.css") + "\n" + read("pixels.css"),
         "PAGE_JS": language_js(lang) + "\n" + read("i18n.js") + "\n" + read("app.js") + "\n" + read("pixel_editor.js"),
         "PAGE_FONTS": pixel_fonts_js(),
         "PAGE_LICENSES": licenses_text(),

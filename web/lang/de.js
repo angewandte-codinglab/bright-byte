@@ -53,6 +53,9 @@ const PAGE_TEXT = {
   'Front color as #rrggbb': 'Vordergrundfarbe als #rrggbb',
   'Swap front and back color (X)': 'Vorder- und Hintergrundfarbe tauschen (X)',
   'swap': 'tauschen',
+  'Pick a color from the picture (I)': 'Farbe aus dem Bild nehmen (I)',
+  'pick': 'Pipette',
+  'Save the device settings on the board now (it also does that by itself after 30 seconds)': 'Die Geräteeinstellungen jetzt auf dem Board speichern (nach 30 Sekunden macht es das auch von selbst)',
   'Colors': 'Farben',
   'Recently used colors': 'Zuletzt verwendete Farben',
   'Layers': 'Ebenen',
@@ -179,9 +182,6 @@ Browser; Speichern legt sie auf dem Board ab, für jeden Browser.`,
     'Braucht für die Uhrzeit ein WLAN mit Internetzugang. Bis die Uhr gestellt ist, tut der Zeitplan nichts und das Panel bleibt an.',
 
   /* ---------------- index.html: page actions, Settings, PNG ---------------- */
-  'Read every value from the board again (the page does that by itself every few seconds)':
-    'Alle Werte neu vom Board lesen (das macht die Seite auch von selbst alle paar Sekunden)',
-  'Sync with device': 'Mit dem Board abgleichen',
   'Restart the board; unsaved settings are saved first': 'Das Board neu starten; nicht gespeicherte Einstellungen werden vorher gespeichert',
   'Reboot': 'Neu starten',
   'Theme': 'Farbschema',
