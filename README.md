@@ -66,7 +66,7 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | Line | L | Straight line, Shift snaps to 45 degrees |
 | Rectangle | R | Outline or filled, Shift = square |
 | Ellipse | O | Outline or filled, Shift = circle |
-| Text | K | Click where it goes and type. Pixel fonts 5x7, 3x5 and more, size 1-8x, letter spacing, left / center / right. The text stays editable until Enter. The fonts are loaded from the board (`/fonts.js`) the first time Text is used |
+| Text | K | Click where it goes and type: the text appears right on the picture, with a cursor (Enter = new line, Esc or a click outside keeps it). Pixel fonts 5x7, 3x5 and more, size 1-8x, letter spacing, left / center / right. Click a written text to change it. The fonts are loaded from the board (`/fonts.js`) the first time Text is used |
 | Select / cut | M | Cut, copy, paste, clear, cut to a new layer |
 | Move | V | The selection or the whole layer. Wrap around the edges, arrow keys move by 1 px |
 | Rotate | T | Drag a rectangle, then drag to turn it. Shift = 15 degree steps, arrow keys = 1 degree. Sharp or smooth. Turning again before Apply starts from the original pixels, so they do not wear down |
@@ -78,6 +78,7 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 ### Colors
 
 - Front and back color. A right click draws with the back color. X swaps them.
+- *Vary the color a little* (Pencil, Spray, Line, Rectangle, Ellipse, Text, with a solid color): every pixel gets a slightly different saturation and brightness, +-1 to 20 % (5 % to start), so a solid area looks less flat. Black stays black, white and grays only get lighter / darker.
 - A palette made for LEDs, and the last used colors (keys 1-0 pick from the palette).
 - Undo / redo, 80 steps.
 
@@ -95,7 +96,7 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | | |
 |---|---|
 | **Browser** | The drawing is kept in the browser (localStorage) by itself |
-| **Save / Open** | Keeps the drawing on the board as `/drawings/<n>.json` (up to 32 drawings, 160 KB each). Layers are packed as runs of equal pixels, so pixel art stays small. Any browser can open it. If saving fails (too big, no connection, board full) the page says so and offers a file download instead |
+| **Save / Open** | An untitled drawing gets a name to start with (adjective, noun and the day, e.g. "Sunny Comet 3011" on 30 November). Keeps the drawing on the board as `/drawings/<n>.json` (up to 32 drawings, 160 KB each). Layers are packed as runs of equal pixels, so pixel art stays small. Any browser can open it. If saving fails (too big, no connection, board full) the page says so and offers a file download instead |
 | **Download .json** | The drawing with all its layers |
 | **Download .png** | 1 pixel = 1 LED, or 10x bigger. A small window asks whether black pixels become see-through and sets the opacity |
 | **Download .svg** | The picture, or every layer as its own group with visibility and opacity (for Inkscape, Illustrator, a laser cutter). Black pixels are left out, so they are see-through |
