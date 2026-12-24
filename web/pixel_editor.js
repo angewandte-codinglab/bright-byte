@@ -59,7 +59,7 @@ const PixelEditor = (() => {
       icon: '#########|........#|.######.#|.#....#.#|.#.##.#.#|.#.#..#.#|.#.####.#|.#......#|.########' },
     { id: 'eraser', key: 'e', name: 'Eraser', hint: 'Eraser: empty (black) pixels',
       icon: '.........|.........|#########|#...#####|#...#####|#...#####|#########|.........|.#.#.#.#.' },
-    { id: 'picker', key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
+    { id: 'picker', inColorBox: true, key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
       icon: '......##.|.....####|....#####|.....##..|....#.#..|...#.....|..#......|.#.......|#........' },
   ];
 
@@ -1966,6 +1966,7 @@ const PixelEditor = (() => {
   function buildTools() {
     const box = $('pxTools');
     for (const t of TOOLS) {
+      if (t.inColorBox) continue;   // its button is in the color box (#pxPick)
       const b = element('button', 'px-tool');
       b.type = 'button';
       b.dataset.tool = t.id;
@@ -1989,6 +1990,8 @@ const PixelEditor = (() => {
       b.classList.toggle('active', b.dataset.tool === id);
       b.setAttribute('aria-pressed', b.dataset.tool === id ? 'true' : 'false');
     }
+    $('pxPick').classList.toggle('active', id === 'picker');
+    $('pxPick').setAttribute('aria-pressed', id === 'picker' ? 'true' : 'false');
     $('pxToolName').textContent = tr(TOOLS.find(t => t.id === id).name);
     canvas.dataset.tool = id;
     showOptions();
@@ -3739,6 +3742,7 @@ const PixelEditor = (() => {
     $('pxFront').addEventListener('input', e => { front = fromHex(e.target.value); showColors(); });
     $('pxBack').addEventListener('input', e => { back = fromHex(e.target.value); showColors(); });
     $('pxHex').addEventListener('change', e => { const c = fromHex(e.target.value); if (c) front = c; showColors(); });
+    $('pxPick').addEventListener('click', () => setTool('picker'));
     $('pxSwap').addEventListener('click', () => { [front, back] = [back, front]; showColors(); });
     for (const id of ['pxFront', 'pxBack']) $(id).addEventListener('change', saveOptions);
 

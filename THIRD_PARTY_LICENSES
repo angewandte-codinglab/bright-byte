@@ -91,7 +91,7 @@ Contents
 
 6. THE BROWSER UPDATER (flasher/)
   esptool-js 0.5.7       Apache 2.0  Espressif Systems     flasher/vendor/esptool-js-0.5.7.js, text: flasher/vendor/LICENSE-esptool-js.txt
-  Doto (header type)     SIL OFL 1.1 The Doto Project Authors  flasher/fonts/Doto.woff2 (Latin subset of tools/fonts-src/Doto.ttf),
+  Doto (header type)     SIL OFL 1.1 The Doto Project Authors  flasher/fonts/Doto.woff2 and web/wordmark.css (Latin subset of tools/fonts-src/Doto.ttf),
                                      text: flasher/fonts/OFL-Doto.txt
 
 

@@ -228,6 +228,16 @@ async function rebootDevice() {
   document.getElementById('rebootNote').textContent = REBOOTING_TEXT;
 }
 
+// the Save settings button at the end of the page: edits not sent yet first, then the
+// board writes its settings to flash right away
+async function saveSettingsFromButton() {
+  const note = document.getElementById('rebootButtonNote');
+  if (!await flushChanges()) return;   // the note on top says why
+  try { await post('/panel/save'); } catch (e) { note.textContent = tr('The board did not answer.'); return; }
+  note.textContent = tr('Settings saved.');
+  setTimeout(() => { if (note.textContent === tr('Settings saved.')) note.textContent = ''; }, 3000);
+}
+
 // the Reboot button at the end of the page
 async function rebootFromButton() {
   if (!confirm(tr('Reboot the board? Unsaved settings are saved first.'))) return;
@@ -533,7 +543,6 @@ async function loadDeviceInfo() {
 }
 
 function showDeviceName() {
-  document.getElementById('deviceTitle').textContent = deviceInfo.name;
   document.title = deviceInfo.name;
 }
 
