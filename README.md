@@ -56,7 +56,6 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 | Line | L | Straight line, Shift snaps to 45 degrees |
 | Rectangle | R | Outline or filled, Shift = square |
 | Ellipse | O | Outline or filled, Shift = circle |
-| Fill | G | Tolerance, connected pixels only or all, edges from this layer or the whole picture. Dither fill uses a Bayer pattern, and the gaps stay or get the other color |
 | Text | K | Click where it goes and type. Pixel fonts 5x7, 3x5 and more, size 1-8x, letter spacing, left / center / right. The text stays editable until Enter. The fonts are loaded from the board (`/fonts.js`) the first time Text is used |
 | Select / cut | M | Cut, copy, paste, clear, cut to a new layer |
 | Move | V | The selection or the whole layer. Wrap around the edges, arrow keys move by 1 px |
@@ -96,7 +95,7 @@ Brush sizes go from 1 to 16 px, square or round. Every tool keeps its own size (
 
 | Keys | |
 |---|---|
-| B A L R O G K | Pencil, Spray, Line, Rectangle, Ellipse, Fill, Text |
+| B A L R O K | Pencil, Spray, Line, Rectangle, Ellipse, Text |
 | M V T S W E I | Select, Move, Rotate, Scale, Distort, Eraser, Pick color |
 | `[` `]` | Brush size |
 | X | Swap front and back color |
