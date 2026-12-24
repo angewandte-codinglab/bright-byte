@@ -31,6 +31,7 @@ static const unsigned long STARTUP_GIVE_UP_MS = 20000;     // the outro takes fa
 enum LastKind { LAST_NONE, LAST_PIXELS };
 
 static bool lastContentDirty = false;
+static bool lastContentSaveFailed = false;   // loop() does not try again by itself until the next change
 static unsigned long lastContentChangedAtMs = 0;
 static uint32_t savedImageVersion = 0xFFFFFFFF;   // the picture in /lastImage.rgb
 
@@ -40,6 +41,7 @@ static unsigned long startupSetupDoneAtMs = 0;
 
 void noteLastContentChanged() {
   lastContentDirty = true;
+  lastContentSaveFailed = false;
   lastContentChangedAtMs = millis();
 }
 
@@ -49,13 +51,27 @@ static uint8_t currentKind() {   // a LastKind (not as the return type: the .ino
 }
 
 void writeLastContentWhenQuiet() {
-  if (!lastContentDirty || millis() - lastContentChangedAtMs < LAST_CONTENT_QUIET_MS) return;
+  if (!lastContentDirty || lastContentSaveFailed || millis() - lastContentChangedAtMs < LAST_CONTENT_QUIET_MS) return;
   if (startupPending) return;   // the restore did not happen yet: keep the old content
-  lastContentDirty = false;
+  lastContentSaveFailed = !writeLastContentNow();   // stays unsaved: Save settings tries again
+}
 
+// True: everything is on flash. False: the storage is full or not mounted.
+bool writeLastContentNow() {
+  if (!lastContentDirty) return true;
+  if (startupPending) {   // the old content is not shown yet: keep it, only the brightness is new
+    JsonDocument old;
+    if (!readJsonFile(LAST_CONTENT_FILE, old)) return false;
+    old.remove("settings");
+    visualSettingsToJson(visualSettings, old["settings"].to<JsonObject>());
+    return writeJsonFile(LAST_CONTENT_FILE, old);
+  }
+
+  bool ok = true;
   uint8_t kind = currentKind();
   if (kind == LAST_PIXELS && pixelImageVersion() != savedImageVersion) {
     if (savePixelImageFile(LAST_IMAGE_FILE)) savedImageVersion = pixelImageVersion();
+    else ok = false;
   }
   JsonDocument doc;
   doc["drawing"] = currentDrawingIndex();   // the drawing open in the page: it plays its steps on startup
@@ -73,9 +89,14 @@ void writeLastContentWhenQuiet() {
   File old = LittleFS.open(LAST_CONTENT_FILE, "r");
   bool same = old && old.size() == text.length() && old.readString() == text;
   if (old) old.close();
-  if (same) return;
-  File file = LittleFS.open(LAST_CONTENT_FILE, "w");
-  if (file) { file.print(text); file.close(); }
+  if (!same) {
+    File file = LittleFS.open(LAST_CONTENT_FILE, "w");
+    if (!file) return false;
+    if (file.print(text) != text.length()) ok = false;
+    file.close();
+  }
+  if (ok) lastContentDirty = false;
+  return ok;
 }
 
 // setup(): read what was shown last (the panels are up, WiFi not yet)

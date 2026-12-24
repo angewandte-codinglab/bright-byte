@@ -58,17 +58,19 @@ bool readJsonFile(const char* path, JsonDocument& doc) {
 bool writeJsonFile(const char* path, const JsonDocument& doc) {
   File file = LittleFS.open(path, "w");
   if (!file) return false;
-  serializeJson(doc, file);
+  size_t expected = measureJson(doc);
+  bool ok = serializeJson(doc, file) == expected;   // less: the storage is full
   file.close();
-  return true;
+  if (!ok) Serial.printf("[FAIL] could not write %s\n", path);
+  return ok;
 }
 
 /* ---- panel (hardware) settings ---- */
 
-void savePanelSettings() {
+bool savePanelSettings() {
   JsonDocument doc;
   panelSettingsToJson(panelSettings, doc.to<JsonObject>());
-  writeJsonFile(PANEL_FILE, doc);
+  return writeJsonFile(PANEL_FILE, doc);
 }
 
 void loadPanelSettings() {

@@ -7,7 +7,7 @@
      GET  /state              current visual + panel settings, schedule, the picture
      POST /set                change visual settings (only the keys you send)
      POST /panel              change panel settings (in RAM only)
-     POST /panel/save         write panel settings to flash
+     POST /panel/save         write all settings to flash now (panels, schedule, brightness); an error if that failed
      POST /image?x=&y=&w=&h=&show=1   pixel editor: a rectangle of its picture, the body is the
                               RGB rows as base64; show=1 also puts the picture on the panels
      ws://<board>:81/stream   pixel editor live: the same pictures as binary frames over one open
@@ -424,8 +424,11 @@ void setupWebServer() {
   route("/drawing/delete", HTTP_POST, handleDrawingDelete);
 
   route("/panel/save", HTTP_POST, []() {
-    savePanelSettings();
-    panelSettingsUnsaved = false;
+    bool panelSaved = savePanelSettings();
+    if (panelSaved) panelSettingsUnsaved = false;
+    bool scheduleSaved = saveScheduleSettingsNow();
+    bool contentSaved = writeLastContentNow();   // the brightness and the picture
+    if (!panelSaved || !scheduleSaved || !contentSaved) { sendError("the storage could not be written"); return; }
     sendOk();
   });
 
@@ -439,6 +442,7 @@ void setupWebServer() {
   route("/reboot", HTTP_POST, []() {
     if (panelSettingsUnsaved) savePanelSettings();   // the reboot applies them, so keep them
     saveScheduleSettingsNow();                       // a change from the last 2 seconds
+    writeLastContentNow();                           // and the brightness from the last 5
     sendOk();
     requestRestart(500);
   });

@@ -101,6 +101,9 @@
       <input type='checkbox' id='backupFirst' checked>
       <span>save the copy as a backup file too</span>
     </label>
+    <p class='keep-note keep-note-warn' title='The release firmware is built without a secrets.h. A WiFi entered in the web page is in the storage and stays; one compiled into the firmware is replaced together with it.'>
+      <b>wifi built into the firmware is lost.</b> if you built this board's firmware yourself with wifi networks or a hotspot password in <code>secrets.h</code>, a release does not have them: enter the wifi in the board's web page first (settings &gt; wifi network), or flash your own <code>firmware.bin</code> with "own file" in step 2. without a known wifi the board opens its own network with the default password.
+    </p>
     <button type='button' class='btn btn-primary btn-wide' id='btnFlash' onclick='flashBoard()' disabled
       title='Writes the chosen firmware to the connected board, checks every part, then restarts the board.'>update firmware</button>
     <div id='progressBox' hidden>
