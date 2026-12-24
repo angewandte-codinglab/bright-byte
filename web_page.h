@@ -17,7 +17,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <div class='conn-note' id='connNote' role='status' hidden></div>
 <div class='container'>
   <button type='button' class='btn-io settings-wheel' onclick="openSettings()" title='Settings' aria-label='Settings'>&#9881;&#xFE0E;</button>
-  <h1 id='deviceTitle'>bright-byte</h1>
+  <h1 class='wordmark'>bright<span class='wordmark-2'>byte</span></h1>
   <p class='subtitle' id='ip-display'>matrix.local</p>
 
   <!-- all modules: side by side where the screen allows (CSS columns, see extras.css) -->
@@ -85,6 +85,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
             <div class='px-color-text'>
               <input type='text' id='pxHex' maxlength='7' spellcheck='false' autocomplete='off' aria-label='Front color as #rrggbb'>
               <button type='button' class='btn-io btn-sm' id='pxSwap' title='Swap front and back color (X)'>swap</button>
+              <button type='button' class='btn-io btn-sm' id='pxPick' title='Pick a color from the picture (I)' aria-pressed='false'>pick</button>
             </div>
           </div>
           <div class='px-palette' id='pxPalette' aria-label='Colors'></div>
@@ -124,7 +125,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
     <details class='help-details'>
       <summary>Keys and tips</summary>
-      <pre class='help-note' data-i18n='help.keys'>B pencil  A spray  L line  R rectangle  O ellipse  G fill
+      <pre class='help-note' data-i18n='help.keys'>B pencil  A spray  L line  R rectangle  O ellipse
 M select / cut  V move  T rotate  S scale  K text  W distort  E eraser  I pick color
 [ and ] brush size   X swap colors
 1 - 9 select layer 1 - 9 (counted from the bottom), Shift + 1 - 9 show / hide it
@@ -254,7 +255,7 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   </div>
 
   <div class='page-actions'>
-    <button type='button' class='btn-io' onclick='fetchState(true)' title='Read every value from the board again (the page does that by itself every few seconds)'>Sync with device</button>
+    <button type='button' class='btn-io' onclick='saveSettingsFromButton()' title='Save the device settings on the board now (it also does that by itself after 30 seconds)'>Save settings</button>
     <button type='button' class='btn-io' onclick='rebootFromButton()' title='Restart the board; unsaved settings are saved first'>Reboot</button>
   </div>
   <p class='reboot-note' id='rebootButtonNote'></p>
@@ -1185,6 +1186,16 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 .form-error:empty { display: none; }
 .file-dirty { color: var(--warn); }
 
+/* The "brightbyte" header, as on the browser flasher. Font: Doto, Latin subset,
+   SIL OFL 1.1 (flasher/fonts/OFL-Doto.txt), in the page so that the board
+   serves it without internet. */
+@font-face { font-family: 'Doto'; src: url(data:font/woff2;base64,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) format('woff2'); font-weight: 100 900; }
+h1.wordmark {
+    margin: 56px 0 28px; font-family: 'Doto', var(--font-family); font-size: clamp(46px, 13vw, 128px); font-weight: 900;
+    font-variation-settings: 'ROND' 100; line-height: 0.95; letter-spacing: 0.02em; text-transform: none; overflow-wrap: anywhere;
+}
+.wordmark-2 { color: var(--accent); }
+
 
 .wide-group[hidden] { display: none !important; }
 
@@ -1283,7 +1294,10 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 .px-swatch-big input { opacity: 0; width: 100%; height: 100%; border: none; padding: 0; cursor: pointer; }
 .px-front { left: 0; top: 0; z-index: 1; }
 .px-back { right: 0; bottom: 0; }
-.px-color-text { display: flex; gap: 6px; align-items: center; flex: 1; min-width: 0; }
+#pxPick.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.px-color-text { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1; min-width: 0; }
+.px-color-text .btn-io { margin: 0; padding-left: 7px; padding-right: 7px; }
+.px-color-text input[type='text'] { flex: 0 0 7.5em; }
 .px-color-text input[type='text'] {
     width: 7.5em;
     min-width: 0;
@@ -1722,6 +1736,16 @@ async function rebootDevice() {
   document.getElementById('rebootNote').textContent = REBOOTING_TEXT;
 }
 
+// the Save settings button at the end of the page: edits not sent yet first, then the
+// board writes its settings to flash right away
+async function saveSettingsFromButton() {
+  const note = document.getElementById('rebootButtonNote');
+  if (!await flushChanges()) return;   // the note on top says why
+  try { await post('/panel/save'); } catch (e) { note.textContent = tr('The board did not answer.'); return; }
+  note.textContent = tr('Settings saved.');
+  setTimeout(() => { if (note.textContent === tr('Settings saved.')) note.textContent = ''; }, 3000);
+}
+
 // the Reboot button at the end of the page
 async function rebootFromButton() {
   if (!confirm(tr('Reboot the board? Unsaved settings are saved first.'))) return;
@@ -2027,7 +2051,6 @@ async function loadDeviceInfo() {
 }
 
 function showDeviceName() {
-  document.getElementById('deviceTitle').textContent = deviceInfo.name;
   document.title = deviceInfo.name;
 }
 
@@ -2680,8 +2703,6 @@ const PixelEditor = (() => {
       icon: '.........|#########|#.......#|#.......#|#.......#|#.......#|#.......#|#########|.........' },
     { id: 'ellipse', key: 'o', name: 'Ellipse', hint: 'Ellipse (Shift: circle)',
       icon: '...###...|.##...##.|.#.....#.|#.......#|#.......#|#.......#|.#.....#.|.##...##.|...###...' },
-    { id: 'fill', key: 'g', name: 'Fill', hint: 'Fill: the area of one color',
-      icon: '...#.....|..#.#....|.#...#...|#.....#..|##...###.|###.####.|.#####.##|..###..##|.......#.' },
     { id: 'text', key: 'k', name: 'Text', hint: 'Text: click where it goes, type in the box; the pixel fonts',
       icon: '#########|#...#...#|....#....|....#....|....#....|....#....|....#....|....#....|...###...' },
     { id: 'select', key: 'm', name: 'Select / cut', hint: 'Select a rectangle: cut, copy, paste, clear',
@@ -2696,7 +2717,7 @@ const PixelEditor = (() => {
       icon: '#########|........#|.######.#|.#....#.#|.#.##.#.#|.#.#..#.#|.#.####.#|.#......#|.########' },
     { id: 'eraser', key: 'e', name: 'Eraser', hint: 'Eraser: empty (black) pixels',
       icon: '.........|.........|#########|#...#####|#...#####|#...#####|#########|.........|.#.#.#.#.' },
-    { id: 'picker', key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
+    { id: 'picker', inColorBox: true, key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
       icon: '......##.|.....####|....#####|.....##..|....#.#..|...#.....|..#......|.#.......|#........' },
   ];
 
@@ -2711,16 +2732,15 @@ const PixelEditor = (() => {
   // the options each tool shows, and their values (kept in this browser)
   // size: the size of the tool in use; each tool keeps its own in sizes
   const opts = {
-    size: 1, sizes: { pencil: 1, line: 1 }, radius: 5, shape: 'square', flow: 4, filled: false, tolerance: 0, contiguous: true,
+    size: 1, sizes: { pencil: 1, line: 1 }, radius: 5, shape: 'square', flow: 4, filled: false, 
     lastSeconds: 20, lastRemove: 'back',
-    sampleAll: false, fillDensity: 16, fillRestBack: false,
     textValue: 'Hello', textFont: '5x7', textScale: 1, textSpacing: 0, textAlign: 'left',
     gradType: 'linear', gradTo: 'back', gradSteps: 1, gradDither: true, strength: 50, distortMode: 'push', wrap: true, rotateSmooth: false,
     // Playback (saved before it existed: these defaults)
     playSpeed: 4, playRealtime: true, playLoop: false, playDirection: 'forward', playGlow: 0,
     playAuto: false,   // the board plays the drawing's steps by itself on startup (saved with the drawing)
-    // Paint of fill / line / spray / text: 'solid' or 'gradient' (from the front color, with the gradient settings)
-    paints: { fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' },
+    // Paint of line / spray / text: 'solid' or 'gradient' (from the front color, with the gradient settings)
+    paints: { line: 'solid', spray: 'solid', text: 'solid' },
     // spray: its own radius (up to the size of the picture), the size of its particles (random: 1 ... particle)
     sprayRadius: 5, particle: 1, particleRandom: false,
     penDraws: true,   // the motion pen: DOWN on the board draws
@@ -2731,7 +2751,6 @@ const PixelEditor = (() => {
     line: ['size', 'shape', 'paint'],
     rect: ['size', 'filled'],
     ellipse: ['size', 'filled'],
-    fill: ['tolerance', 'contiguous', 'sampleAll', 'fillDensity', 'fillRestBack', 'paint'],
     text: ['textValue', 'textFont', 'textScale', 'textSpacing', 'textAlign', 'paint', 'textActions'],
     select: ['selectActions'],
     move: ['wrap', 'moveNote'],
@@ -2837,7 +2856,7 @@ const PixelEditor = (() => {
        { k: tool id or a name ('Add layer'), l: layer name, c: the color drawn with,
          f: front color, b: back color, o: { the options of the tool } }
      Strokes also record the pictures during them (snap.subs, see captureSub). */
-  const COLOR_TOOLS = new Set(['pencil', 'spray', 'line', 'rect', 'ellipse', 'fill', 'text']);
+  const COLOR_TOOLS = new Set(['pencil', 'spray', 'line', 'rect', 'ellipse', 'text']);
   function actionRecord(kind) {
     const layer = activeLayer();
     const act = { k: kind || tool, l: layer ? String(layer.name).slice(0, 40) : '' };
@@ -3139,23 +3158,6 @@ const PixelEditor = (() => {
       ctx.lineWidth = lw;
       ctx.strokeStyle = cssColor('--wait', '#e0a030');
       ctx.stroke();
-    }
-
-    if (stroke && stroke.fillGradient && stroke.end && (stroke.end.x !== stroke.start.x || stroke.end.y !== stroke.start.y)) {   // the line of the gradient being dragged
-      const x0 = (stroke.start.x + 0.5) * k, y0 = (stroke.start.y + 0.5) * k;
-      const x1 = (stroke.end.x + 0.5) * k, y1 = (stroke.end.y + 0.5) * k;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      ctx.lineWidth = lw + 2;
-      ctx.strokeStyle = '#000';
-      ctx.stroke();
-      ctx.lineWidth = lw;
-      ctx.strokeStyle = cssColor('--wait', '#e0a030');
-      ctx.stroke();
-      const r = Math.max(3, k * 0.35);
-      ctx.fillStyle = cssColor('--wait', '#e0a030');
-      ctx.fillRect(x0 - r, y0 - r, r * 2, r * 2);
-      ctx.fillRect(x1 - r, y1 - r, r * 2, r * 2);
     }
 
     // Playback: where the pen was
@@ -3471,93 +3473,6 @@ const PixelEditor = (() => {
         }
       }
     }
-    changedAll();
-  }
-
-  /* ---- fill ---- */
-  // the pixels (indices) of the area at x, y: connected or every one of that color
-  function fillArea(x, y, data) {
-    // what decides where the area ends: this layer, or the picture as it is seen
-    let look;
-    if (opts.sampleAll) {
-      composite();
-      look = new Uint8ClampedArray(W * H * 4);
-      for (let i = 0; i < W * H; i++) { look[i * 4] = rgb[i * 3]; look[i * 4 + 1] = rgb[i * 3 + 1]; look[i * 4 + 2] = rgb[i * 3 + 2]; look[i * 4 + 3] = 255; }
-    } else look = data;
-    const start = (y * W + x) * 4;
-    const target = [look[start], look[start + 1], look[start + 2], look[start + 3]];
-    const tol = Math.round(opts.tolerance * 2.55);
-    const same = i => {
-      if (target[3] === 0 && look[i + 3] === 0) return true;   // empty is empty, whatever color it had
-      return Math.abs(look[i] - target[0]) <= tol && Math.abs(look[i + 1] - target[1]) <= tol
-        && Math.abs(look[i + 2] - target[2]) <= tol && Math.abs(look[i + 3] - target[3]) <= tol;
-    };
-    const area = [];
-    if (!opts.contiguous) {
-      for (let p = 0; p < W * H; p++) if (inside(p % W, Math.floor(p / W)) && same(p * 4)) area.push(p);
-      return area;
-    }
-    const seen = new Uint8Array(W * H);
-    const queue = [y * W + x];
-    seen[y * W + x] = 1;
-    while (queue.length) {
-      const p = queue.pop();
-      area.push(p);
-      const px = p % W, py = (p - px) / W;
-      const next = [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]];
-      for (const [nx, ny] of next) {
-        if (!inside(nx, ny)) continue;
-        const q = ny * W + nx;
-        if (seen[q] || !same(q * 4)) continue;
-        seen[q] = 1;
-        queue.push(q);
-      }
-    }
-    return area;
-  }
-
-  // the area in the color, or (Paint = gradient) in a gradient along the line
-  // a -> a + d; no line: across the area, see boxGradientLine()
-  function paintArea(data, area, color, line) {
-    let put = null;
-    if (paintOf('fill') === 'gradient') {
-      if (!line) {
-        let x0 = W, y0 = H, x1 = -1, y1 = -1;
-        for (const p of area) { const px = p % W, py = (p - px) / W; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
-        line = boxGradientLine(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-      }
-      put = gradientPainter(color, line);
-    }
-    // dither: only the pixels of the Bayer pattern below the density get the color,
-    // the others stay as they are or get the other color
-    const other = color === front ? back : front;
-    for (const p of area) {
-      const px = p % W, py = (p - px) / W;
-      if (opts.fillDensity >= 16 || BAYER4[(py & 3) * 4 + (px & 3)] < opts.fillDensity) {
-        if (put) put(data, px, py, px, py); else setPixel(data, px, py, color);
-      } else if (opts.fillRestBack) setPixel(data, px, py, other);
-    }
-  }
-
-  function fillAt(x, y, color) {
-    if (!inside(x, y)) return;
-    const layer = activeLayer();
-    pushUndo();
-    const data = editLayer(layer);
-    paintArea(data, fillArea(x, y, data), color, null);
-    changedAll();
-    useColor(color);
-  }
-
-  // Paint = gradient: the area is found where the press was, dragging sets the
-  // gradient (a click: across the area)
-  function fillGradientTo(p) {
-    const data = stroke.layer.data;
-    data.set(stroke.base);
-    const end = constrain(stroke.start, p, 'line');
-    stroke.end = end;
-    const dx = end.x - stroke.start.x, dy = end.y - stroke.start.y;
-    paintArea(data, stroke.area, stroke.color, dx || dy ? [stroke.start.x + 0.5, stroke.start.y + 0.5, dx, dy] : null);
     changedAll();
   }
 
@@ -4208,16 +4123,6 @@ const PixelEditor = (() => {
       return;
     }
     const color = useBack ? back : front;
-    if (tool === 'fill' && paintOf('fill') !== 'gradient') { fillAt(p.x, p.y, color); return; }
-    if (tool === 'fill') {
-      if (!inside(p.x, p.y)) return;
-      pushUndo();
-      const data = editLayer(layer);
-      stroke = { id: event.pointerId, layer, color, start: p, fillGradient: true, base: data.slice(), area: fillArea(p.x, p.y, data) };
-      fillGradientTo(p);
-      useColor(color);
-      return;
-    }
     if (!layer.visible) status('This layer is hidden: switch on its eye to see what you draw.');
     pushUndo();
     editLayer(layer);
@@ -4271,7 +4176,6 @@ const PixelEditor = (() => {
       return;
     }
     stroke.shift = event.shiftKey;
-    if (stroke.fillGradient) { fillGradientTo(p); return; }
     if (tool === 'line' || tool === 'rect' || tool === 'ellipse') { drawShape(p); return; }
     if (tool === 'distort') {
       if (opts.distortMode === 'push') {
@@ -4720,6 +4624,7 @@ const PixelEditor = (() => {
   function buildTools() {
     const box = $('pxTools');
     for (const t of TOOLS) {
+      if (t.inColorBox) continue;   // its button is in the color box (#pxPick)
       const b = element('button', 'px-tool');
       b.type = 'button';
       b.dataset.tool = t.id;
@@ -4743,6 +4648,8 @@ const PixelEditor = (() => {
       b.classList.toggle('active', b.dataset.tool === id);
       b.setAttribute('aria-pressed', b.dataset.tool === id ? 'true' : 'false');
     }
+    $('pxPick').classList.toggle('active', id === 'picker');
+    $('pxPick').setAttribute('aria-pressed', id === 'picker' ? 'true' : 'false');
     $('pxToolName').textContent = tr(TOOLS.find(t => t.id === id).name);
     canvas.dataset.tool = id;
     showOptions();
@@ -4760,7 +4667,7 @@ const PixelEditor = (() => {
     value.textContent = format(opts[key]);
     input.addEventListener('input', () => { opts[key] = Number(input.value); if (key === 'size') opts.sizes[tool] = opts.size; value.textContent = format(opts[key]); queueRender(); saveOptions(); optionChanged(key); });
     // options that show more options: drawn again when the slider is let go
-    if (key === 'fillDensity' || key === 'gradSteps') input.addEventListener('change', showOptions);
+    if (key === 'gradSteps') input.addEventListener('change', showOptions);
     row.append(name, input, value);
     return row;
   }
@@ -4837,8 +4744,7 @@ const PixelEditor = (() => {
         });
         box.appendChild(row);
         if (paintOf(tool) === 'gradient') {
-          box.appendChild(note(tool === 'fill' ? 'Drag from where the gradient starts to where it ends (a click: across the area).'
-            : tool === 'line' ? 'From the color you draw with at the start of the line to the other one at its end.'
+          box.appendChild(note(tool === 'line' ? 'From the color you draw with at the start of the line to the other one at its end.'
             : tool === 'spray' ? 'The color you draw with in the middle of the spray, the other one at its edge.'
             : 'Over the box of the text: linear top to bottom, the others from its middle.'));
           if (tool !== 'spray') box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
@@ -4850,13 +4756,7 @@ const PixelEditor = (() => {
       } else if (key === 'shape') box.appendChild(selectOption('shape', 'Shape', [['square', 'Square'], ['round', 'Round']]));
       else if (key === 'flow') box.appendChild(rangeOption('flow', 'Flow', 1, 12, 1, v => String(v)));
       else if (key === 'filled') box.appendChild(checkOption('filled', 'filled', 'Fill the shape with the color'));
-      else if (key === 'tolerance') box.appendChild(rangeOption('tolerance', 'Tolerance', 0, 100, 1, v => v + '%'));
-      else if (key === 'contiguous') box.appendChild(checkOption('contiguous', 'only connected pixels', 'Off: every pixel of that color in the layer'));
-      else if (key === 'sampleAll') box.appendChild(checkOption('sampleAll', 'look at all layers', 'The edges of the area come from the whole picture; it is filled on this layer'));
-      else if (key === 'fillDensity') box.appendChild(rangeOption('fillDensity', 'Dither', 1, 16, 1, v => v >= 16 ? tr('solid') : Math.round(v / 16 * 100) + '%'));
-      else if (key === 'fillRestBack') {
-        if (opts.fillDensity < 16) box.appendChild(checkOption('fillRestBack', 'the gaps get the other color', 'Off: the pixels between the dots stay as they are'));
-      } else if (key === 'gradType') {
+      else if (key === 'gradType') {
         box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
           ['diamond', 'Diamond'], ['angle', 'Angle (around)']]));
       } else if (key === 'gradTo') box.appendChild(selectOption('gradTo', 'To', [['back', 'the other color'], ['transparent', 'nothing (see through)']]));
@@ -5004,7 +4904,7 @@ const PixelEditor = (() => {
     if (!saved.opts || typeof saved.opts.sprayRadius !== 'number') opts.sprayRadius = opts.radius;
     opts.sprayRadius = clamp(Math.round(opts.sprayRadius) || 5, 1, 1024);
     opts.particle = clamp(Math.round(opts.particle) || 1, 1, MAX_SIZE);
-    opts.paints = Object.assign({ fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' }, opts.paints && typeof opts.paints === 'object' ? opts.paints : {});
+    opts.paints = Object.assign({ line: 'solid', spray: 'solid', text: 'solid' }, opts.paints && typeof opts.paints === 'object' ? opts.paints : {});
     opts.lastSeconds = clamp(Math.round(opts.lastSeconds) || 0, 0, 600);
     if (Array.isArray(saved.front)) front = saved.front.slice(0, 3);
     if (Array.isArray(saved.back)) back = saved.back.slice(0, 3);
@@ -6305,7 +6205,8 @@ const PixelEditor = (() => {
     box.dataset.key = key;
     box.textContent = '';
     if (!act) { box.textContent = playback ? tr('No tool recorded for this step.') : ''; return; }
-    const tl = TOOLS.find(t => t.id === act.k);
+    // drawings made with a tool that is gone keep it in their history
+    const tl = TOOLS.find(t => t.id === act.k) || { fill: { name: 'Fill' } }[act.k];
     const name = document.createElement('b');
     name.textContent = tr(tl ? tl.name : act.k);
     box.appendChild(name);
@@ -6499,6 +6400,7 @@ const PixelEditor = (() => {
     $('pxFront').addEventListener('input', e => { front = fromHex(e.target.value); showColors(); });
     $('pxBack').addEventListener('input', e => { back = fromHex(e.target.value); showColors(); });
     $('pxHex').addEventListener('change', e => { const c = fromHex(e.target.value); if (c) front = c; showColors(); });
+    $('pxPick').addEventListener('click', () => setTool('picker'));
     $('pxSwap').addEventListener('click', () => { [front, back] = [back, front]; showColors(); });
     for (const id of ['pxFront', 'pxBack']) $(id).addEventListener('change', saveOptions);
 
@@ -7262,7 +7164,8 @@ Contents
   3. Pixel fonts of the Text tool and the boot screen (pixel_fonts_more.h)
   4. Not bundled
   5. Passing on a flashed board or a firmware file
-  6. License texts
+  6. The browser updater (flasher/)
+  7. License texts
 
 1. LIBRARIES LINKED INTO THE FIRMWARE
   Adafruit GFX Library   BSD       Adafruit Industries         https://github.com/adafruit/Adafruit-GFX-Library
@@ -7331,7 +7234,13 @@ Contents
   shared panels) means offering those people the changed source code (AGPL-3.0, section 13). The page links to it
   under Settings > Licenses; keep that link pointing at your changed code.
 
-6. LICENSE TEXTS
+6. THE BROWSER UPDATER (flasher/)
+  esptool-js 0.5.7       Apache 2.0  Espressif Systems     flasher/vendor/esptool-js-0.5.7.js, text: flasher/vendor/LICENSE-esptool-js.txt
+  Doto (header type)     SIL OFL 1.1 The Doto Project Authors  flasher/fonts/Doto.woff2 and web/wordmark.css (Latin subset of tools/fonts-src/Doto.ttf),
+                                     text: flasher/fonts/OFL-Doto.txt
+
+
+7. LICENSE TEXTS
 
 ==============================================================================
 Adafruit GFX Library (also the license of the Adafruit Protomatter copy, see lib/Adafruit_Protomatter/LICENSE)

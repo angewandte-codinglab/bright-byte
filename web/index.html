@@ -12,7 +12,7 @@
 <div class='conn-note' id='connNote' role='status' hidden></div>
 <div class='container'>
   <button type='button' class='btn-io settings-wheel' onclick="openSettings()" title='Settings' aria-label='Settings'>&#9881;&#xFE0E;</button>
-  <h1 id='deviceTitle'>bright-byte</h1>
+  <h1 class='wordmark'>bright<span class='wordmark-2'>byte</span></h1>
   <p class='subtitle' id='ip-display'>matrix.local</p>
 
   <!-- all modules: side by side where the screen allows (CSS columns, see extras.css) -->
@@ -80,6 +80,7 @@
             <div class='px-color-text'>
               <input type='text' id='pxHex' maxlength='7' spellcheck='false' autocomplete='off' aria-label='Front color as #rrggbb'>
               <button type='button' class='btn-io btn-sm' id='pxSwap' title='Swap front and back color (X)'>swap</button>
+              <button type='button' class='btn-io btn-sm' id='pxPick' title='Pick a color from the picture (I)' aria-pressed='false'>pick</button>
             </div>
           </div>
           <div class='px-palette' id='pxPalette' aria-label='Colors'></div>
@@ -119,7 +120,7 @@
 
     <details class='help-details'>
       <summary>Keys and tips</summary>
-      <pre class='help-note' data-i18n='help.keys'>B pencil  A spray  L line  R rectangle  O ellipse  G fill
+      <pre class='help-note' data-i18n='help.keys'>B pencil  A spray  L line  R rectangle  O ellipse
 M select / cut  V move  T rotate  S scale  K text  W distort  E eraser  I pick color
 [ and ] brush size   X swap colors
 1 - 9 select layer 1 - 9 (counted from the bottom), Shift + 1 - 9 show / hide it
@@ -249,7 +250,7 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   </div>
 
   <div class='page-actions'>
-    <button type='button' class='btn-io' onclick='fetchState(true)' title='Read every value from the board again (the page does that by itself every few seconds)'>Sync with device</button>
+    <button type='button' class='btn-io' onclick='saveSettingsFromButton()' title='Save the device settings on the board now (it also does that by itself after 30 seconds)'>Save settings</button>
     <button type='button' class='btn-io' onclick='rebootFromButton()' title='Restart the board; unsaved settings are saved first'>Reboot</button>
   </div>
   <p class='reboot-note' id='rebootButtonNote'></p>
