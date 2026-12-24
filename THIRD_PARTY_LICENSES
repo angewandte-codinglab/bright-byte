@@ -19,7 +19,8 @@ Contents
   3. Pixel fonts of the Text tool and the boot screen (pixel_fonts_more.h)
   4. Not bundled
   5. Passing on a flashed board or a firmware file
-  6. License texts
+  6. The browser updater (flasher/)
+  7. License texts
 
 1. LIBRARIES LINKED INTO THE FIRMWARE
   Adafruit GFX Library   BSD       Adafruit Industries         https://github.com/adafruit/Adafruit-GFX-Library
@@ -88,7 +89,13 @@ Contents
   shared panels) means offering those people the changed source code (AGPL-3.0, section 13). The page links to it
   under Settings > Licenses; keep that link pointing at your changed code.
 
-6. LICENSE TEXTS
+6. THE BROWSER UPDATER (flasher/)
+  esptool-js 0.5.7       Apache 2.0  Espressif Systems     flasher/vendor/esptool-js-0.5.7.js, text: flasher/vendor/LICENSE-esptool-js.txt
+  Doto (header type)     SIL OFL 1.1 The Doto Project Authors  flasher/fonts/Doto.woff2 (Latin subset of tools/fonts-src/Doto.ttf),
+                                     text: flasher/fonts/OFL-Doto.txt
+
+
+7. LICENSE TEXTS
 
 ==============================================================================
 Adafruit GFX Library (also the license of the Adafruit Protomatter copy, see lib/Adafruit_Protomatter/LICENSE)

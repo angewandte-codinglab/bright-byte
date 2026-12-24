@@ -8,3 +8,4 @@ backups/
 tools/board_ids.json
 __pycache__/
 .claude/
+flasher/firmware/

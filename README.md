@@ -32,9 +32,19 @@ bright-byte is a pixel paint project for LED panels, driven by a microcontroller
 ## Build & upload
 1. `cp secrets.h.example secrets.h` and enter your WiFi (`secrets.h` is not in git).
 2. First upload over USB: `pio run -e matrixportal_esp32s3 -t upload`
-3. After that over WiFi: `python3 tools/flash.py --ota --host-ip <this computer's IP>` (backs up the drawings and settings first, flashes, puts them back; `--no-backup` for a new board, `--restore <folder>`). Every flash gives the board a new random id (`matrixNNNN`), kept in `tools/board_ids.json`. The web page is English; `--lang de` flashes it in German (only that language is stored on the board, translations in `web/lang/de.js`; `tools/serve_page.py --lang de` shows it locally).
+3. After that over WiFi: `python3 tools/flash.py --ota --host-ip <this computer's IP>` (backs up the drawings and settings first, flashes, puts them back; `--no-backup` for a new board, `--restore <folder>`). A board keeps its id (`matrixNNNN`), boot color and drawings over every flash; only a board without an id gets a new random one (kept in `tools/board_ids.json`, `--new-name` forces one). The web page is English; `--lang de` flashes it in German (only that language is stored on the board, translations in `web/lang/de.js`; `tools/serve_page.py --lang de` shows it locally).
 
 The patched Protomatter is part of the project (`lib/Adafruit_Protomatter`), so it builds on any computer without extra setup. In the Arduino IDE open `Matrix.ino`, board *Adafruit MatrixPortal ESP32-S3*, *USB CDC On Boot: Enabled*, *PSRAM: OPI PSRAM*, install Adafruit GFX, Adafruit BusIO and ArduinoJson 7, and copy `lib/Adafruit_Protomatter` into your Arduino `libraries` folder (not the stock Protomatter).
+
+### Updating from the browser (flasher/)
+`flasher/` is a small website that updates a board over USB without installing anything: plug the board in, open the page in Chrome, Edge or Opera on a computer, *connect board*, *update firmware*. It uses Web Serial and esptool-js, writes bootloader, partition table, otadata and app, never the storage area with the drawings, settings, WiFi, id and boot color: it reads the board's partition table first and refuses a firmware that would move the storage, cuts empty padding of merged images before the storage, copies the storage before the update and checks its MD5 after it (if it differs, the copy is written back). The copy can also be saved as a backup file and written back later. Afterwards the page listens on USB for the board's address. Themes: sorbet (bright) and candy (dark).
+
+1. `python3 tools/build_flasher.py` builds the firmware once per page language with a public `secrets.h` (no WiFi networks: the board opens its own network and the WiFi is entered in its web page) and puts it with `flasher/firmware/manifest.json` (your `secrets.h` and `web_page.h` are put back afterwards). `flasher/firmware/` is not in git.
+2. Host the `flasher/` folder on any HTTPS static host (Web Serial needs HTTPS), or test locally: `python3 -m http.server -d flasher 8000`, then http://localhost:8000. `?mock` (or opening `index.html` from disk) runs the page against a pretend board.
+
+A board that does not start or does not show up: `flasher/unbrick.html` (also linked on the page) goes through bootloader by hand, failed updates, boot loops, a storage that does not mount, and esptool on the command line, always with a backup of the storage first.
+
+Without a release on the site, *own file* flashes a `firmware.bin` from `.pio/build/matrixportal_esp32s3/` (or a merged image).
 
 ### Testing the web page locally
 `python3 tools/serve_page.py --board matrix3479.local`, then open http://localhost:8000 (without `--board`: drawing, tools and layers work, the board's parts give an error). When it is right: `python3 tools/build_web_page.py` and flash.
