@@ -14,8 +14,11 @@
  *     move or resize the storage is refused (the board would format it)
  *   - no part may reach into the storage (a merged image is cut before it,
  *     if what is cut is only empty padding, else refused)
- *   - the storage is copied before and its MD5 checked after the update; if it
- *     differs, the copy is written back and checked again
+ *   - the storage is copied before (the copy is compared with the MD5 the board
+ *     works out itself) and its MD5 checked after the update; if it differs, the
+ *     copy is written back and checked again
+ *   - a board whose partition table can not be read counts as a board with
+ *     drawings at the usual place: they are copied and checked the same way
  * Without hardware: open the page with ?mock (or from file://).
  */
 'use strict';
@@ -44,16 +47,20 @@ const state = {
     loader: null,
     connected: false,       // in the bootloader, ready to flash
     chip: '',
+    unfit: '',             // why nothing may be written to this board (another chip, too little flash)
     flashKb: 0,
     busy: false,
     manifest: null,
     build: null,
     fileBytes: null,
     restoreBytes: null,
+    restoreName: '',
+    rescue: null,           // { mac, name, bytes }: the good copy, while the storage on that board is damaged
     flashed: false,
     flashResult: null,      // [kind, text] of the last update, shown until the next connect
     listening: false,
     listenWanted: false,
+    listenTask: null,       // the running listener, until it let go of the port
     reader: null,
 };
 
@@ -160,9 +167,9 @@ function updateUi() {
     $('btnConnect').disabled = busy || !serialOk;
     $('btnDisconnect').hidden = !state.connected;
     $('btnDisconnect').disabled = busy;
-    $('btnFlash').disabled = busy || !state.connected || !firmwareReady();
+    $('btnFlash').disabled = busy || !state.connected || !!state.unfit || !firmwareReady();
     $('btnBackup').disabled = busy || !state.connected;
-    $('btnRestore').disabled = busy || !state.connected || !state.restoreBytes;
+    $('btnRestore').disabled = busy || !state.connected || !!state.unfit || !state.restoreBytes;
     $('btnListen').disabled = busy || state.connected || !state.port;
     $('btnListen').textContent = state.listenWanted ? 'stop listening' : 'listen';
     $('btnRestart').disabled = busy || !state.listening;
@@ -173,6 +180,7 @@ function updateUi() {
     if (!busy) {
         if (state.flashResult) setStatus('flashStatus', state.flashResult[0], state.flashResult[1]);
         else if (!state.connected) setStatus('flashStatus', '', 'connect a board and choose a firmware');
+        else if (state.unfit) setStatus('flashStatus', 'bad', 'no update for this board: ' + state.unfit);
         else if (!firmwareReady()) setStatus('flashStatus', '', 'choose a firmware in step 2');
         else setStatus('flashStatus', '', 'ready - ' + firmwareSummary());
         if (!state.connected) setStatus('backupStatus', '', 'connect a board first');
@@ -219,7 +227,7 @@ async function esptool() {
 
 async function connectBoard() {
     $('boardError').textContent = '';
-    if (state.listenWanted) await stopListen();
+    if (state.listenTask) await stopListen();
     let port;
     try {
         port = MOCK ? new MockPort() : await navigator.serial.requestPort({ filters: USB_FILTERS });
@@ -236,7 +244,7 @@ async function connectBoard() {
     log('> connect', 'me');
     try {
         const { ESPLoader, Transport } = await esptool();
-        state.transport = new Transport(port, true);
+        state.transport = new Transport(port);   // no tracing: it keeps a hex dump of every transfer
         state.loader = new ESPLoader({ transport: state.transport, baudrate: FLASH_BAUD, romBaudrate: 115200, terminal });
         const description = await state.loader.main();
         state.chip = state.loader.chip.CHIP_NAME;
@@ -253,9 +261,12 @@ async function connectBoard() {
         $('boardHint').hidden = true;
 
         const problems = [];
-        if (state.chip !== 'ESP32-S3') problems.push(`this is an ${state.chip.toLowerCase()}, the release firmware is for the esp32-s3 only`);
+        if (state.chip !== 'ESP32-S3') problems.push(`this is an ${state.chip.toLowerCase()}, bright-byte runs on the esp32-s3 only`);
         if (state.flashKb && state.flashKb < 8192) problems.push(`only ${state.flashKb / 1024} mb flash, bright-byte needs 8 mb`);
-        if (problems.length) setStatus('boardStatus', 'wait', 'connected, but ' + problems.join('; '));
+        state.unfit = problems.join('; ');
+        if (state.unfit) setStatus('boardStatus', 'bad', `connected, but ${state.unfit}. nothing can be written to it, a backup can be read`);
+        else if (rescueOfThisBoard()) setStatus('boardStatus', 'bad', 'connected - the drawings of this board still have to be put back: "write backup to board"');
+        else if (!state.flashKb) setStatus('boardStatus', 'wait', 'connected, but the size of its flash is unknown (bright-byte needs 8 mb)');
         else setStatus('boardStatus', 'ok', 'connected - in its bootloader, ready to update (the panels are paused)');
         log('connected: ' + description, 'ok');
     } catch (error) {
@@ -268,6 +279,9 @@ async function connectBoard() {
     }
     setBusy(false);
 }
+
+function boardMac() { return $('factMac').textContent || 'board'; }
+function rescueOfThisBoard() { return state.rescue && state.rescue.mac === boardMac() ? state.rescue : null; }
 
 function usbLabel(info) {
     if (!info || !info.usbVendorId) return 'serial port';
@@ -388,6 +402,12 @@ function checkImage(bytes, kind) {
     if (bytes[0] !== 0xe9) return 'not an esp32 firmware image (it must start with byte 0xe9)';
     if (kind === 'app' && bytes.length > LAYOUT.app.size) return `too big for the app slot (${formatBytes(bytes.length)} of ${formatBytes(LAYOUT.app.size)})`;
     if (kind === 'merged' && bytes.length > 8 * 1048576) return 'bigger than the 8 mb flash';
+    if (kind === 'merged') {
+        // written from 0x0, over the bootloader and the partition table: without its own table the board would not start
+        const app = parsePartitionTable(bytes.subarray(PARTITION_TABLE.address, PARTITION_TABLE.address + PARTITION_TABLE.size)).find((e) => e.type === 0);
+        if (!app) return 'not a merged image (no partition table at 0x8000) - for a firmware.bin choose "app only"';
+        if (bytes.length <= app.offset || bytes[app.offset] !== 0xe9) return `this merged image has no firmware at ${hex(app.offset)}`;
+    }
     if (kind === 'app' && bytes.length > 0x8000 && bytes[0x8000] === 0xaa && bytes[0x8001] === 0x50) {
         return 'this looks like a merged image (partition table at 0x8000) - choose "merged image"';
     }
@@ -458,11 +478,29 @@ function newPartitionTable(parts) {
     return null;   // app only: the board keeps its table
 }
 
+/* Reads flash and compares it with the MD5 the board works out itself: esptool-js
+   does not check what arrives, and a damaged copy must never be written back. */
+async function readChecked(address, size, onProgress) {
+    for (let attempt = 1; ; attempt++) {
+        const bytes = await state.loader.readFlash(address, size, onProgress);
+        const expected = String(await state.loader.flashMd5sum(address, size)).toLowerCase();
+        if (bytes.length === size && md5Bytes(bytes) === expected) return bytes;
+        if (attempt === 2) throw new Error(`reading ${hex(address)} went wrong twice (the data does not match the board's md5) - try another cable or usb port`);
+        log(`reading ${hex(address)} went wrong (md5 does not match), once more`, 'warn');
+    }
+}
+
+async function readBoardTable() {
+    return parsePartitionTable(await readChecked(PARTITION_TABLE.address, PARTITION_TABLE.size));
+}
+
 /* Where the board's storage is, and whether this firmware leaves it there.
-   Returns the storage { address, size }, or null for a board without one (new). */
+   Returns the storage { address, size }, or null for a board whose partition
+   table has none. No readable table (new, or an update stopped half way): the
+   drawings may still be at the usual place, so that is what is returned. */
 async function checkStorageStays(parts) {
     setStatus('flashStatus', 'wait', 'reading the partition table of the board ...');
-    const current = parsePartitionTable(await state.loader.readFlash(PARTITION_TABLE.address, PARTITION_TABLE.size));
+    const current = await readBoardTable();
     const now = storageEntry(current);
     const table = newPartitionTable(parts);
     if (table) {
@@ -472,11 +510,21 @@ async function checkStorageStays(parts) {
                 `the board has it at ${hex(now.offset)} (${formatBytes(now.size)}). the board would format it and lose its drawings, id and boot color, ` +
                 'so nothing was written. update this board with tools/flash.py, which copies the drawings over wifi and puts them back');
         }
-    } else if (current.length) {
+    } else {
+        if (!current.length) throw new Error('the partition table of the board is empty or damaged, with the app alone it would not start - flash a release or a merged image instead');
         const app0 = current.find((e) => e.type === 0 && e.offset === LAYOUT.app.address);
         const app = parts.find((p) => p.address === LAYOUT.app.address);
         if (!app0) throw new Error(`the board has no app slot at ${hex(LAYOUT.app.address)} - flash a release or a merged image instead`);
         if (app && app.bytes.length > app0.size) throw new Error(`the firmware (${formatBytes(app.bytes.length)}) is bigger than the app slot of the board (${formatBytes(app0.size)})`);
+    }
+    if (!current.length) {
+        const next = storageEntry(table);
+        if (!next || next.offset !== LAYOUT.storage.address || next.size !== LAYOUT.storage.size) {
+            throw new Error('the partition table of the board is empty or damaged, and this firmware does not have the storage at the usual place ' +
+                `(${hex(LAYOUT.storage.address)}). drawings on the board could be lost, so nothing was written. flash a release first`);
+        }
+        log('no partition table on the board (new, or an update that stopped half way) - the usual place of the storage is copied and checked', 'warn');
+        return { ...LAYOUT.storage };
     }
     return now ? { address: now.offset, size: now.size } : null;
 }
@@ -510,23 +558,24 @@ async function readStorage(storage, statusId) {
     };
     report(0);
     log(`reading storage ${hex(address)} (${formatBytes(size)})`);
-    const bytes = await state.loader.readFlash(address, size, (packet, got) => report(got));
+    const bytes = await readChecked(address, size, (packet, got) => report(got));
     report(size);
-    if (bytes.length !== size) throw new Error(`the copy of the storage is incomplete (${bytes.length} of ${size} bytes)`);
     return bytes;
 }
 
 function saveBackupFile(bytes) {
-    const mac = ($('factMac').textContent || 'board').replace(/:/g, '');
+    const mac = boardMac().replace(/:/g, '');
     const name = `bright-byte-backup-${mac}-${stamp()}.bin`;
     saveFile(bytes, name);
     const empty = bytes.every((b) => b === 0xff);
     log(`backup saved as ${name}` + (empty ? ' (the storage was empty)' : ''), 'ok');
     setStatus('backupStatus', 'ok', `backup saved as ${name}` + (empty ? ' - the storage was empty' : ''));
+    return name;
 }
 
-/* The storage must be exactly the copy taken before. If not, the copy goes back. */
-async function verifyStorage(storage, copy) {
+/* The storage must be exactly the copy taken before. If not, the copy goes back
+   (onWriteBack is called first: from there on the storage may be damaged). */
+async function verifyStorage(storage, copy, onWriteBack) {
     setStatus('flashStatus', 'wait', 'checking that the storage is unchanged ...');
     const expected = md5Bytes(copy);
     const actual = String(await state.loader.flashMd5sum(storage.address, storage.size)).toLowerCase();
@@ -535,10 +584,11 @@ async function verifyStorage(storage, copy) {
         return 'unchanged';
     }
     log(`storage differs after the update (md5 ${actual}, expected ${expected}) - writing the copy back`, 'warn');
+    onWriteBack();
     await writeParts([{ name: 'storage (copy)', address: storage.address, bytes: copy }], 'flashStatus',
         { box: 'backupProgress', bar: 'backupBar', text: 'backupText' });
     const again = String(await state.loader.flashMd5sum(storage.address, storage.size)).toLowerCase();
-    if (again !== expected) throw new Error('the storage could not be put back. do not unplug: write the backup file in the backup panel');
+    if (again !== expected) throw new Error('the storage still differs from the copy');
     log('storage put back from the copy and checked', 'ok');
     return 'restored';
 }
@@ -549,19 +599,25 @@ async function flashBoard() {
     state.flashed = false;
     log('> update firmware', 'me');
     let copy = null;
+    let copyName = '';
+    let phase = 'before';   // before: nothing written yet, firmware: writing or checking it, storage: writing the copy back
     try {
+        if (state.unfit) throw new Error(state.unfit);
+        // the storage is damaged and the good copy is here: a new copy would only keep the damage
+        if (rescueOfThisBoard()) throw new Error('the drawings of this board were not put back yet. do that first: backup panel, "write backup to board"');
         let parts = await firmwareParts();               // download + check first: nothing touched yet
         const storage = await checkStorageStays(parts);
         if (storage) {
             parts = keepOutOfStorage(parts, storage);
             copy = await readStorage(storage, 'flashStatus');
-            if ($('backupFirst').checked) saveBackupFile(copy);
+            if ($('backupFirst').checked) copyName = saveBackupFile(copy);
         } else {
             log('the board has no storage yet (new board) - nothing to keep');
         }
+        phase = 'firmware';
         await writeParts(parts, 'flashStatus');
         log('firmware written', 'ok');
-        const kept = storage ? await verifyStorage(storage, copy) : 'new';
+        const kept = storage ? await verifyStorage(storage, copy, () => { phase = 'storage'; }) : 'new';
         state.flashed = true;
         await disconnectBoard(true);
         const note = kept === 'unchanged' ? 'drawings, id and boot color checked: unchanged'
@@ -571,13 +627,24 @@ async function flashBoard() {
         startListen(true);
     } catch (error) {
         log('update failed: ' + errorMessage(error), 'bad');
-        state.flashResult = ['bad', 'update failed - the storage was not written to'];
         let advice = errorMessage(error) + '.';
-        if (copy && !$('backupFirst').checked) {
-            saveBackupFile(copy);
+        if (copy && !copyName) {
+            copyName = saveBackupFile(copy);
             advice += ' the copy of the storage was saved as a backup file, just in case.';
         }
-        advice += ' unplug the board, plug it in again and repeat the update. if it does not start: bootloader by hand (hold boot, press reset, let go of boot) and update again.';
+        if (phase === 'storage') {
+            state.rescue = { mac: boardMac(), name: copyName, bytes: copy };
+            state.restoreBytes = copy;
+            state.restoreName = copyName;
+            state.flashResult = ['bad', 'the firmware is written, but the drawings could not be put back'];
+            advice += ` do not update again now: the storage on the board may be damaged, the good copy is ${copyName}. it is ready in the backup panel: press "write backup to board" ` +
+                '(connect again first if the board does not answer). if this page was closed, choose the file there.';
+        } else if (phase === 'firmware') {
+            state.flashResult = ['bad', 'update failed - the storage was not written to'];
+            advice += ' unplug the board, plug it in again and repeat the update. if it does not start: bootloader by hand (hold boot, press reset, let go of boot) and update again.';
+        } else {
+            state.flashResult = ['bad', 'not updated - nothing was written to the board'];
+        }
         $('flashError').textContent = advice;
         const help = document.createElement('a');
         help.href = 'unbrick.html';
@@ -634,8 +701,9 @@ async function downloadBackup() {
     setBusy(true);
     log('> download backup', 'me');
     try {
-        const current = storageEntry(parsePartitionTable(await state.loader.readFlash(PARTITION_TABLE.address, PARTITION_TABLE.size)));
-        const storage = current ? { address: current.offset, size: current.size } : storageLayout();
+        const current = storageEntry(await readBoardTable());
+        if (!current) log('the board names no storage - reading the usual place', 'warn');
+        const storage = current ? { address: current.offset, size: current.size } : LAYOUT.storage;
         saveBackupFile(await readStorage(storage, 'backupStatus'));
     }
     catch (error) {
@@ -648,32 +716,45 @@ async function downloadBackup() {
 
 async function restoreChanged() {
     const file = $('restoreInput').files[0];
-    state.restoreBytes = null;
+    state.restoreBytes = state.rescue ? state.rescue.bytes : null;
+    state.restoreName = state.rescue ? state.rescue.name : '';
     $('backupError').textContent = '';
     if (file) {
-        const { size } = storageLayout();
+        // whether it fits this board is checked against its partition table before writing
+        const { size } = LAYOUT.storage;
         if (file.size !== size) $('backupError').textContent = `this is not a backup from this page: it has ${formatBytes(file.size)}, a backup has exactly ${formatBytes(size)}.`;
-        else state.restoreBytes = new Uint8Array(await file.arrayBuffer());
+        else {
+            state.restoreBytes = new Uint8Array(await file.arrayBuffer());
+            state.restoreName = file.name;
+        }
     }
     updateUi();
 }
 
 async function restoreBackup() {
-    const name = $('restoreInput').files[0].name;
+    const name = state.restoreName;
     if (!confirm(`write ${name} to this board? its current drawings, settings, wifi and name are replaced by those in the backup.`)) return;
     $('backupError').textContent = '';
     setBusy(true);
     log('> write backup ' + name, 'me');
+    let writing = false;
     try {
-        const { address } = storageLayout();
-        await writeParts([{ name: 'storage', address, bytes: state.restoreBytes }], 'backupStatus',
+        if (state.unfit) throw new Error(state.unfit);
+        const current = storageEntry(await readBoardTable());
+        if (!current) throw new Error('the board has no storage in its partition table - update its firmware first, then write the backup');
+        if (current.size !== state.restoreBytes.length) throw new Error(`the storage of the board has ${formatBytes(current.size)}, the backup ${formatBytes(state.restoreBytes.length)} - it does not fit`);
+        writing = true;
+        await writeParts([{ name: 'storage', address: current.offset, bytes: state.restoreBytes }], 'backupStatus',
             { box: 'backupProgress', bar: 'backupBar', text: 'backupText' });
-        log('backup written', 'ok');
+        const written = String(await state.loader.flashMd5sum(current.offset, current.size)).toLowerCase();
+        if (written !== md5Bytes(state.restoreBytes)) throw new Error('the storage differs from the backup after writing');
+        log('backup written and checked', 'ok');
+        if (rescueOfThisBoard()) { state.rescue = null; state.flashResult = null; $('flashError').textContent = ''; }
         setStatus('backupStatus', 'ok', 'backup written - disconnect to start the board with it');
     } catch (error) {
         log('writing the backup failed: ' + errorMessage(error), 'bad');
-        setStatus('backupStatus', 'bad', 'writing the backup failed');
-        $('backupError').textContent = errorMessage(error) + '. connect again and write it once more; until then the storage may be incomplete.';
+        setStatus('backupStatus', 'bad', writing ? 'writing the backup failed' : 'not written - nothing on the board changed');
+        $('backupError').textContent = errorMessage(error) + (writing ? '. connect again and write it once more; until then the storage may be incomplete.' : '.');
     }
     setBusy(false);
 }
@@ -711,8 +792,12 @@ async function openMonitorPort(timeoutMs) {
     return null;
 }
 
-async function startListen(afterFlash) {
-    if (state.listenWanted || !state.port) return;
+function startListen(afterFlash) {
+    if (state.listenTask || !state.port) return;
+    state.listenTask = listen(afterFlash).finally(() => { state.listenTask = null; updateUi(); });
+}
+
+async function listen(afterFlash) {
     state.listenWanted = true;
     updateUi();
     log('> listening at ' + MONITOR_BAUD + ' baud', 'me');
@@ -724,6 +809,10 @@ async function startListen(afterFlash) {
         const port = await openMonitorPort(afterFlash ? 30000 : 8000);
         if (!port) {
             if (state.listenWanted) log('the board does not answer on usb - plug it in again, then listen', 'warn');
+            break;
+        }
+        if (!state.listenWanted) {   // stopped while the port was opening
+            try { await port.close(); } catch (e) { /* gone */ }
             break;
         }
         state.listening = true;
@@ -762,7 +851,7 @@ async function startListen(afterFlash) {
 async function stopListen() {
     state.listenWanted = false;
     try { if (state.reader) await state.reader.cancel(); } catch (e) { /* gone */ }
-    for (let i = 0; i < 20 && state.listening; i++) await sleep(50);
+    if (state.listenTask) await Promise.race([state.listenTask, sleep(5000)]);   // until the port is free again
     log('> stopped listening', 'me');
     updateUi();
 }
@@ -826,12 +915,22 @@ function setupCollapsing() {
     try { collapsed = JSON.parse(localStorage.getItem('flasherCollapsed') || '[]'); } catch (e) { /* none */ }
     document.querySelectorAll('.panels > .control-group').forEach((group) => {
         if (collapsed.includes(group.id)) group.classList.add('collapsed');
-        group.querySelector('h2').addEventListener('click', () => {
+        // a real button in the heading, so it works with the keyboard too (its click bubbles up to the h2)
+        const heading = group.querySelector('h2');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'fold';
+        button.append(...heading.childNodes);
+        heading.append(button);
+        const showState = () => button.setAttribute('aria-expanded', String(!group.classList.contains('collapsed')));
+        showState();
+        heading.addEventListener('click', () => {
             group.classList.toggle('collapsed');
+            showState();
             const ids = Array.from(document.querySelectorAll('.control-group.collapsed'), (g) => g.id);
             try { localStorage.setItem('flasherCollapsed', JSON.stringify(ids)); } catch (e) { /* private mode */ }
         });
-        group.querySelector('h2').title = 'Click to fold or unfold this panel (remembered in this browser)';
+        heading.title = 'Click to fold or unfold this panel (remembered in this browser)';
     });
 }
 
@@ -909,7 +1008,9 @@ function mockBytes(size) {
     return bytes;
 }
 
-// partitions.csv as a binary table; ?mock&moved puts the storage elsewhere (to see the refusal)
+const mockFlag = (name) => new URLSearchParams(location.search).has(name);
+
+// partitions.csv as a binary table; moved: the storage elsewhere (to see the refusal)
 function mockTable(size, moved) {
     const rows = [[1, 0x02, 0x9000, 0x5000, 'nvs'], [1, 0x00, 0xe000, 0x2000, 'otadata'], [0, 0x10, 0x10000, 0x330000, 'app0'],
         [0, 0x11, 0x340000, 0x330000, 'app1'], [1, 0x82, moved ? 0x680000 : 0x670000, moved ? 0x170000 : 0x180000, 'spiffs'], [1, 0x03, 0x7f0000, 0x10000, 'coredump']];
@@ -960,25 +1061,45 @@ const MockEsptool = {
             this.terminal.writeLine('Detecting chip type... ESP32-S3');
             await sleep(300);
             this.terminal.writeLine('Uploading stub... Running stub... Stub running...');
-            this.chip = { CHIP_NAME: 'ESP32-S3', readMac: async () => '34:85:18:a1:b2:c3' };
+            this.chip = { CHIP_NAME: mockFlag('c3') ? 'ESP32-C3' : 'ESP32-S3', readMac: async () => '34:85:18:a1:b2:c3' };
             return 'ESP32-S3 (QFN56) (revision v0.2)';
         }
         async getFlashSize() { return 8192; }
         async eraseFlash() { await sleep(1500); }
+        /* the pretend flash stays the same over reconnects. ?mock&...
+             moved    the storage of the board is elsewhere (update refused)
+             notable  no partition table (update stopped half way)
+             damage   the storage changes during the update (the copy is written back)
+             stuck    as damage, and the first write back fails
+             badread  the first copy of the storage arrives damaged
+             c3       another chip */
+        flash() {
+            if (!MockEsptool.flash) {
+                const flash = new Uint8Array(8 * 1048576).fill(0xff);
+                if (!mockFlag('notable')) flash.set(mockTable(0xc00, mockFlag('moved')), 0x8000);
+                flash.set(mockBytes(LAYOUT.storage.size), LAYOUT.storage.address);
+                flash.set(new TextEncoder().encode('{"name":"matrix3479","bootColor":"blue"}'), LAYOUT.storage.address + 4096);
+                MockEsptool.flash = flash;
+            }
+            return MockEsptool.flash;
+        }
         async readFlash(address, size, callback) {
-            if (address === 0x8000) return mockTable(size, new URLSearchParams(location.search).has('moved'));
             for (let got = 0; got < size; got += 65536) { await sleep(25); if (callback) callback(null, got, size); }
-            if (!this.storage) { this.storage = mockBytes(size); this.storage.set(new TextEncoder().encode('{"name":"matrix3479","bootColor":"blue"}'), 4096); }
-            return this.storage.slice();
+            const bytes = this.flash().slice(address, address + size);
+            if (size > 0x10000 && mockFlag('badread') && !MockEsptool.misread) { MockEsptool.misread = true; bytes[5000] ^= 1; }
+            return bytes;
         }
-        async flashMd5sum() {
-            // ?mock&damage: the first check finds a changed storage, so the copy is written back
-            if (new URLSearchParams(location.search).has('damage') && !this.damaged) { this.damaged = true; return '00000000000000000000000000000000'; }
-            return md5Bytes(this.storage);
-        }
+        async flashMd5sum(address, size) { return md5Bytes(this.flash().subarray(address, address + size)); }
         async writeFlash(options) {
             for (let i = 0; i < options.fileArray.length; i++) {
-                const size = options.fileArray[i].data.length;
+                const { data, address } = options.fileArray[i];
+                const size = data.length;
+                if (address === LAYOUT.storage.address && mockFlag('stuck') && !MockEsptool.stuck) {
+                    MockEsptool.stuck = true;
+                    throw new Error('the board stopped answering (demo)');
+                }
+                for (let at = 0; at < size; at++) this.flash()[address + at] = data.charCodeAt(at);
+                if (address === LAYOUT.app.address && (mockFlag('damage') || mockFlag('stuck'))) this.flash()[LAYOUT.storage.address + 9] ^= 1;
                 this.terminal.writeLine(`Writing at ${hex(options.fileArray[i].address)}... (${size} bytes)`);
                 for (let done = 0; done <= size; done += Math.max(4096, size / 40)) {
                     await sleep(30);

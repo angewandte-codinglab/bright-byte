@@ -42,6 +42,7 @@ static volatile time_t lastClockSyncAt = 0;
 
 // saving: written this long after the last change (writing flash pauses the panel)
 static bool scheduleUnsaved = false;
+static bool scheduleSaveFailed = false;   // loop() does not try again by itself until the next change
 static unsigned long scheduleChangedAtMs = 0;
 static const unsigned long SCHEDULE_SAVE_DELAY_MS = 2000;
 
@@ -117,12 +118,14 @@ void loadScheduleSettings() {
   if (readJsonFile(SCHEDULE_FILE, doc)) scheduleFromJson(doc.as<JsonObjectConst>(), scheduleSettings);
 }
 
-void saveScheduleSettingsNow() {
-  if (!scheduleUnsaved) return;
-  scheduleUnsaved = false;
+bool saveScheduleSettingsNow() {
+  if (!scheduleUnsaved) return true;
   JsonDocument doc;
   scheduleToJson(doc.to<JsonObject>());
-  writeJsonFile(SCHEDULE_FILE, doc);
+  if (!writeJsonFile(SCHEDULE_FILE, doc)) return false;   // stays unsaved: Save settings tries again
+  scheduleUnsaved = false;
+  scheduleSaveFailed = false;
+  return true;
 }
 
 /* ---- clock ------------------------------------------------------------ */
@@ -225,7 +228,7 @@ static void updatePulsePixel(unsigned long now) {
 // else is drawn.
 bool updateSchedule() {
   unsigned long now = millis();
-  if (scheduleUnsaved && now - scheduleChangedAtMs >= SCHEDULE_SAVE_DELAY_MS) saveScheduleSettingsNow();
+  if (scheduleUnsaved && !scheduleSaveFailed && now - scheduleChangedAtMs >= SCHEDULE_SAVE_DELAY_MS) scheduleSaveFailed = !saveScheduleSettingsNow();
 
   bool shouldBeOff = !scheduleSaysOn();
   if (shouldBeOff && !panelIsOff) {
@@ -268,5 +271,6 @@ void changeSchedule(JsonObjectConst in) {
   scheduleFromJson(in, scheduleSettings);
   if (strcmp(timezoneBefore, scheduleSettings.timezone) != 0) applyTimezone();   // works offline too
   scheduleUnsaved = true;
+  scheduleSaveFailed = false;
   scheduleChangedAtMs = millis();
 }

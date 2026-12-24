@@ -1698,7 +1698,14 @@ function queueChange(target, key, value) {
 
 // Sends the edits made so far. A send that fails puts its edits back (newer edits of the same
 // value win) and tries again in a few seconds; false then. True when everything arrived.
-async function flushChanges() {
+// One after the other: a call while edits are still on their way waits for them first.
+let flushChain = Promise.resolve();
+function flushChanges() {
+  flushChain = flushChain.then(sendChanges, sendChanges);
+  return flushChain;
+}
+
+async function sendChanges() {
   const changes = { settings: pending.settings, panel: pending.panel };
   pending.settings = {};
   pending.panel = {};
@@ -1726,8 +1733,15 @@ async function flushChanges() {
 
 async function savePanelSettings() {
   if (!await flushChanges()) { setPanelSaveNote(tr('Not saved: the board did not get the changes yet.')); return; }
-  await post('/panel/save');
-  setPanelSaveNote(tr('Settings saved.'));
+  setPanelSaveNote(await saveOnBoard() || tr('Settings saved.'));
+}
+
+// The board writes all settings to flash. '' when that worked, else what went wrong.
+async function saveOnBoard() {
+  try {
+    const reply = await post('/panel/save');
+    return reply.ok ? '' : tr('Not saved: {0}', tr(reply.error || ''));
+  } catch (e) { return tr('The board did not answer.'); }
 }
 
 const UNSAVED_TEXT = tr('Settings changed - not saved yet (press Save settings).');
@@ -1754,8 +1768,10 @@ async function rebootDevice() {
 // board writes its settings to flash right away
 async function saveSettingsFromButton() {
   const note = document.getElementById('rebootButtonNote');
-  if (!await flushChanges()) return;   // the note on top says why
-  try { await post('/panel/save'); } catch (e) { note.textContent = tr('The board did not answer.'); return; }
+  if (!await flushChanges()) { note.textContent = tr('Not saved: the board did not get the changes yet.'); return; }
+  const problem = await saveOnBoard();
+  if (problem) { note.textContent = problem; return; }
+  setPanelSaveNote('');
   note.textContent = tr('Settings saved.');
   setTimeout(() => { if (note.textContent === tr('Settings saved.')) note.textContent = ''; }, 3000);
 }
@@ -3726,7 +3742,7 @@ const PixelEditor = (() => {
     const t = renderText(front, seed);
     pushUndo();
     floating = makeFloating(layer, layer.data.slice(), t.pix, x + t.ox, y + t.oy, t.w, t.h, false);
-    floating.text = { ox: t.ox, oy: t.oy, color: front.slice(), seed };
+    floating.text = { ox: t.ox, oy: t.oy, color: front.slice(), seed, vary: jitterOf('text') };
     applyFloating();
     useColor(front);
     showOptions();
@@ -3740,7 +3756,7 @@ const PixelEditor = (() => {
     const t = renderText(f.text.color, f.text.seed);
     const ax = f.x - f.text.ox, ay = f.y - f.text.oy;
     floating = Object.assign(makeFloating(f.layer, f.hole, t.pix, ax + t.ox, ay + t.oy, t.w, t.h, false),
-      { angle: f.angle, sx: f.sx, sy: f.sy, text: { ox: t.ox, oy: t.oy, color: f.text.color, seed: f.text.seed } });
+      { angle: f.angle, sx: f.sx, sy: f.sy, text: { ox: t.ox, oy: t.oy, color: f.text.color, seed: f.text.seed, vary: jitterOf('text') } });
     applyFloating();
     placeTextInput();
   }
@@ -3755,6 +3771,7 @@ const PixelEditor = (() => {
     if (textInput) return textInput;
     textInput = document.createElement('textarea');
     textInput.id = 'pxTextInput';
+    textInput.tabIndex = -1;   // invisible: only the Text tool focuses it, not the Tab key
     textInput.className = 'px-text-input';
     textInput.spellcheck = false;
     textInput.autocomplete = 'off';
@@ -3855,7 +3872,7 @@ const PixelEditor = (() => {
     return {
       x: f.x - f.text.ox, y: f.y - f.text.oy,
       value: String(opts.textValue), font: opts.textFont, scale: opts.textScale, spacing: opts.textSpacing, align: opts.textAlign,
-      color: f.text.color.slice(), seed: f.text.seed, angle: f.angle, sx: f.sx, sy: f.sy,
+      color: f.text.color.slice(), seed: f.text.seed, vary: f.text.vary, angle: f.angle, sx: f.sx, sy: f.sy,
       box, under, over,
     };
   }
@@ -3914,11 +3931,12 @@ const PixelEditor = (() => {
       }
     }
     Object.assign(opts, { textValue: rec.value, textFont: rec.font, textScale: rec.scale, textSpacing: rec.spacing, textAlign: rec.align });
+    opts.jitters = Object.assign({}, opts.jitters, { text: rec.vary || 0 });   // its own Vary, not the one of the text before
     saveOptions();
     const seed = rec.seed || 1;
     const t = renderText(rec.color, seed);
     floating = Object.assign(makeFloating(layer, hole, t.pix, rec.x + t.ox, rec.y + t.oy, t.w, t.h, false),
-      { angle: rec.angle, sx: rec.sx, sy: rec.sy, text: { ox: t.ox, oy: t.oy, color: rec.color.slice(), seed } });
+      { angle: rec.angle, sx: rec.sx, sy: rec.sy, text: { ox: t.ox, oy: t.oy, color: rec.color.slice(), seed, vary: jitterOf('text') } });
     applyFloating();
     front = rec.color.slice();
     showColors();
@@ -5207,7 +5225,7 @@ const PixelEditor = (() => {
     if (floating && floating.text && floating.layer === layer) { const rec = textRecord(floating); if (rec) texts.push(rec); }
     return texts.map(r => ({
       x: r.x, y: r.y, value: r.value, font: r.font, scale: r.scale, spacing: r.spacing, align: r.align,
-      color: toHex(r.color), angle: r.angle, sx: r.sx, sy: r.sy,
+      color: toHex(r.color), angle: r.angle, sx: r.sx, sy: r.sy, seed: r.seed || 1, vary: r.vary || 0,
       box: [r.box.x, r.box.y, r.box.w, r.box.h],
       under: packPixels(r.under, r.box.w * r.box.h), over: packPixels(r.over, r.box.w * r.box.h),
     }));
@@ -5228,6 +5246,7 @@ const PixelEditor = (() => {
         scale: clamp(Math.round(num(t.scale, 1)), 1, 8), spacing: clamp(Math.round(num(t.spacing, 0)), -1, 4),
         align: ['left', 'center', 'right'].includes(t.align) ? t.align : 'left',
         color: fromHex(t.color) || [255, 255, 255], angle: num(t.angle, 0), sx: num(t.sx, 1) || 1, sy: num(t.sy, 1) || 1,
+        seed: Math.round(num(t.seed, 1)) || 1, vary: clamp(Math.round(num(t.vary, 0)), 0, 20),   // older drawings: not varied
         box: { x: bx, y: by, w: bw, h: bh },
         under: unpackPixels(String(t.under || ''), bw, bh), over: unpackPixels(String(t.over || ''), bw, bh),
       });

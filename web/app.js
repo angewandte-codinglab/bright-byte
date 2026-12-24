@@ -176,7 +176,14 @@ function queueChange(target, key, value) {
 
 // Sends the edits made so far. A send that fails puts its edits back (newer edits of the same
 // value win) and tries again in a few seconds; false then. True when everything arrived.
-async function flushChanges() {
+// One after the other: a call while edits are still on their way waits for them first.
+let flushChain = Promise.resolve();
+function flushChanges() {
+  flushChain = flushChain.then(sendChanges, sendChanges);
+  return flushChain;
+}
+
+async function sendChanges() {
   const changes = { settings: pending.settings, panel: pending.panel };
   pending.settings = {};
   pending.panel = {};
@@ -204,8 +211,15 @@ async function flushChanges() {
 
 async function savePanelSettings() {
   if (!await flushChanges()) { setPanelSaveNote(tr('Not saved: the board did not get the changes yet.')); return; }
-  await post('/panel/save');
-  setPanelSaveNote(tr('Settings saved.'));
+  setPanelSaveNote(await saveOnBoard() || tr('Settings saved.'));
+}
+
+// The board writes all settings to flash. '' when that worked, else what went wrong.
+async function saveOnBoard() {
+  try {
+    const reply = await post('/panel/save');
+    return reply.ok ? '' : tr('Not saved: {0}', tr(reply.error || ''));
+  } catch (e) { return tr('The board did not answer.'); }
 }
 
 const UNSAVED_TEXT = tr('Settings changed - not saved yet (press Save settings).');
@@ -232,8 +246,10 @@ async function rebootDevice() {
 // board writes its settings to flash right away
 async function saveSettingsFromButton() {
   const note = document.getElementById('rebootButtonNote');
-  if (!await flushChanges()) return;   // the note on top says why
-  try { await post('/panel/save'); } catch (e) { note.textContent = tr('The board did not answer.'); return; }
+  if (!await flushChanges()) { note.textContent = tr('Not saved: the board did not get the changes yet.'); return; }
+  const problem = await saveOnBoard();
+  if (problem) { note.textContent = problem; return; }
+  setPanelSaveNote('');
   note.textContent = tr('Settings saved.');
   setTimeout(() => { if (note.textContent === tr('Settings saved.')) note.textContent = ''; }, 3000);
 }

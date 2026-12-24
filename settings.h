@@ -242,7 +242,7 @@ uint16_t ditheredPixel(const DitherColor& color, int x, int y);
 void setupStorage();
 bool readJsonFile(const char* path, JsonDocument& doc);
 bool writeJsonFile(const char* path, const JsonDocument& doc);
-void savePanelSettings();
+bool savePanelSettings();   // false: not written (storage full or not mounted)
 void loadPanelSettings();
 void loadDeviceSettings();
 void saveDeviceSettings();
@@ -306,6 +306,7 @@ void setCurrentDrawing(int index);
 // last_content.ino: what the panels showed last, shown again after a reboot
 void noteLastContentChanged();        // new pixels, a brightness change ...: written to flash when quiet
 void writeLastContentWhenQuiet();     // loop()
+bool writeLastContentNow();           // Save settings, reboot: without waiting; false: not written
 void loadLastContentAtStartup();      // setup()
 void updateLastContentAtStartup();    // loop(): ends the boot screen, then starts the content
 void drawingListToJson(JsonArray out);
@@ -324,7 +325,7 @@ void motionStatusToJson(JsonObject out);
 
 // schedule.ino
 void loadScheduleSettings();
-void saveScheduleSettingsNow();
+bool saveScheduleSettingsNow();   // true: on flash (also when nothing changed)
 void setupClock();
 bool updateSchedule();
 bool panelIsScheduledOff();
