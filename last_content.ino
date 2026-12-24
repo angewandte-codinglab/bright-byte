@@ -31,6 +31,7 @@ static const unsigned long STARTUP_GIVE_UP_MS = 20000;     // the outro takes fa
 enum LastKind { LAST_NONE, LAST_PIXELS };
 
 static bool lastContentDirty = false;
+static bool lastContentSaveFailed = false;   // loop() does not try again by itself until the next change
 static unsigned long lastContentChangedAtMs = 0;
 static uint32_t savedImageVersion = 0xFFFFFFFF;   // the picture in /lastImage.rgb
 
@@ -40,6 +41,7 @@ static unsigned long startupSetupDoneAtMs = 0;
 
 void noteLastContentChanged() {
   lastContentDirty = true;
+  lastContentSaveFailed = false;
   lastContentChangedAtMs = millis();
 }
 
@@ -49,10 +51,9 @@ static uint8_t currentKind() {   // a LastKind (not as the return type: the .ino
 }
 
 void writeLastContentWhenQuiet() {
-  if (!lastContentDirty || millis() - lastContentChangedAtMs < LAST_CONTENT_QUIET_MS) return;
+  if (!lastContentDirty || lastContentSaveFailed || millis() - lastContentChangedAtMs < LAST_CONTENT_QUIET_MS) return;
   if (startupPending) return;   // the restore did not happen yet: keep the old content
-  writeLastContentNow();
-  lastContentDirty = false;   // also when it failed: not again every pass, only after the next change
+  lastContentSaveFailed = !writeLastContentNow();   // stays unsaved: Save settings tries again
 }
 
 // True: everything is on flash. False: the storage is full or not mounted.
