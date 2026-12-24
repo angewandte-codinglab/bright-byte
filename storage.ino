@@ -10,6 +10,7 @@
 ------------------------------------------------------------------------- */
 
 #include <LittleFS.h>
+#include <esp_partition.h>
 #include "settings.h"
 
 VisualSettings visualSettings;
@@ -17,9 +18,31 @@ PanelSettings panelSettings;
 
 static const char* PANEL_FILE = "/panel.json";
 
+// True when the storage partition ("spiffs" in partitions.csv) has never been
+// written: every byte 0xFF, as on a new or fully erased board.
+static bool storageIsBlank() {
+  const esp_partition_t* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "spiffs");
+  if (!part) return false;
+  uint8_t block[256];
+  for (size_t offset = 0; offset < part->size; offset += sizeof(block)) {
+    if (esp_partition_read(part, offset, block, sizeof(block)) != ESP_OK) return false;
+    for (uint8_t b : block) if (b != 0xFF) return false;
+  }
+  return true;
+}
+
+// The storage holds the drawings and /device.json (the board's id and boot
+// color). It is only ever formatted when it is blank: if it holds data that
+// does not mount (another firmware's file system, a damaged block), it is left
+// as it is, so a backup can still be read out over USB (flasher/ page).
 void setupStorage() {
-  if (!LittleFS.begin(true)) {   // true = format on first use
-    Serial.println("[FAIL] LittleFS could not start - nothing will be saved");
+  if (!LittleFS.begin(false)) {
+    if (storageIsBlank()) {
+      Serial.println("[OK] storage is new, formatting it");
+      if (!LittleFS.begin(true)) Serial.println("[FAIL] LittleFS could not start - nothing will be saved");
+    } else {
+      Serial.println("[FAIL] storage holds data that does not mount - NOT formatted, kept as it is; nothing will be saved");
+    }
   }
   loadDrawingNames();
 }
