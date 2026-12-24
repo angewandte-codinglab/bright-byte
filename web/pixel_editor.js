@@ -45,8 +45,6 @@ const PixelEditor = (() => {
       icon: '.........|#########|#.......#|#.......#|#.......#|#.......#|#.......#|#########|.........' },
     { id: 'ellipse', key: 'o', name: 'Ellipse', hint: 'Ellipse (Shift: circle)',
       icon: '...###...|.##...##.|.#.....#.|#.......#|#.......#|#.......#|.#.....#.|.##...##.|...###...' },
-    { id: 'fill', key: 'g', name: 'Fill', hint: 'Fill: the area of one color',
-      icon: '...#.....|..#.#....|.#...#...|#.....#..|##...###.|###.####.|.#####.##|..###..##|.......#.' },
     { id: 'text', key: 'k', name: 'Text', hint: 'Text: click where it goes, type in the box; the pixel fonts',
       icon: '#########|#...#...#|....#....|....#....|....#....|....#....|....#....|....#....|...###...' },
     { id: 'select', key: 'm', name: 'Select / cut', hint: 'Select a rectangle: cut, copy, paste, clear',
@@ -61,7 +59,7 @@ const PixelEditor = (() => {
       icon: '#########|........#|.######.#|.#....#.#|.#.##.#.#|.#.#..#.#|.#.####.#|.#......#|.########' },
     { id: 'eraser', key: 'e', name: 'Eraser', hint: 'Eraser: empty (black) pixels',
       icon: '.........|.........|#########|#...#####|#...#####|#...#####|#########|.........|.#.#.#.#.' },
-    { id: 'picker', key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
+    { id: 'picker', inColorBox: true, key: 'i', name: 'Pick color', hint: 'Pick a color from the picture',
       icon: '......##.|.....####|....#####|.....##..|....#.#..|...#.....|..#......|.#.......|#........' },
   ];
 
@@ -76,16 +74,15 @@ const PixelEditor = (() => {
   // the options each tool shows, and their values (kept in this browser)
   // size: the size of the tool in use; each tool keeps its own in sizes
   const opts = {
-    size: 1, sizes: { pencil: 1, line: 1 }, radius: 5, shape: 'square', flow: 4, filled: false, tolerance: 0, contiguous: true,
+    size: 1, sizes: { pencil: 1, line: 1 }, radius: 5, shape: 'square', flow: 4, filled: false, 
     lastSeconds: 20, lastRemove: 'back',
-    sampleAll: false, fillDensity: 16, fillRestBack: false,
     textValue: 'Hello', textFont: '5x7', textScale: 1, textSpacing: 0, textAlign: 'left',
     gradType: 'linear', gradTo: 'back', gradSteps: 1, gradDither: true, strength: 50, distortMode: 'push', wrap: true, rotateSmooth: false,
     // Playback (saved before it existed: these defaults)
     playSpeed: 4, playRealtime: true, playLoop: false, playDirection: 'forward', playGlow: 0,
     playAuto: false,   // the board plays the drawing's steps by itself on startup (saved with the drawing)
-    // Paint of fill / line / spray / text: 'solid' or 'gradient' (from the front color, with the gradient settings)
-    paints: { fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' },
+    // Paint of line / spray / text: 'solid' or 'gradient' (from the front color, with the gradient settings)
+    paints: { line: 'solid', spray: 'solid', text: 'solid' },
     // spray: its own radius (up to the size of the picture), the size of its particles (random: 1 ... particle)
     sprayRadius: 5, particle: 1, particleRandom: false,
     penDraws: true,   // the motion pen: DOWN on the board draws
@@ -96,7 +93,6 @@ const PixelEditor = (() => {
     line: ['size', 'shape', 'paint'],
     rect: ['size', 'filled'],
     ellipse: ['size', 'filled'],
-    fill: ['tolerance', 'contiguous', 'sampleAll', 'fillDensity', 'fillRestBack', 'paint'],
     text: ['textValue', 'textFont', 'textScale', 'textSpacing', 'textAlign', 'paint', 'textActions'],
     select: ['selectActions'],
     move: ['wrap', 'moveNote'],
@@ -202,7 +198,7 @@ const PixelEditor = (() => {
        { k: tool id or a name ('Add layer'), l: layer name, c: the color drawn with,
          f: front color, b: back color, o: { the options of the tool } }
      Strokes also record the pictures during them (snap.subs, see captureSub). */
-  const COLOR_TOOLS = new Set(['pencil', 'spray', 'line', 'rect', 'ellipse', 'fill', 'text']);
+  const COLOR_TOOLS = new Set(['pencil', 'spray', 'line', 'rect', 'ellipse', 'text']);
   function actionRecord(kind) {
     const layer = activeLayer();
     const act = { k: kind || tool, l: layer ? String(layer.name).slice(0, 40) : '' };
@@ -504,23 +500,6 @@ const PixelEditor = (() => {
       ctx.lineWidth = lw;
       ctx.strokeStyle = cssColor('--wait', '#e0a030');
       ctx.stroke();
-    }
-
-    if (stroke && stroke.fillGradient && stroke.end && (stroke.end.x !== stroke.start.x || stroke.end.y !== stroke.start.y)) {   // the line of the gradient being dragged
-      const x0 = (stroke.start.x + 0.5) * k, y0 = (stroke.start.y + 0.5) * k;
-      const x1 = (stroke.end.x + 0.5) * k, y1 = (stroke.end.y + 0.5) * k;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      ctx.lineWidth = lw + 2;
-      ctx.strokeStyle = '#000';
-      ctx.stroke();
-      ctx.lineWidth = lw;
-      ctx.strokeStyle = cssColor('--wait', '#e0a030');
-      ctx.stroke();
-      const r = Math.max(3, k * 0.35);
-      ctx.fillStyle = cssColor('--wait', '#e0a030');
-      ctx.fillRect(x0 - r, y0 - r, r * 2, r * 2);
-      ctx.fillRect(x1 - r, y1 - r, r * 2, r * 2);
     }
 
     // Playback: where the pen was
@@ -836,93 +815,6 @@ const PixelEditor = (() => {
         }
       }
     }
-    changedAll();
-  }
-
-  /* ---- fill ---- */
-  // the pixels (indices) of the area at x, y: connected or every one of that color
-  function fillArea(x, y, data) {
-    // what decides where the area ends: this layer, or the picture as it is seen
-    let look;
-    if (opts.sampleAll) {
-      composite();
-      look = new Uint8ClampedArray(W * H * 4);
-      for (let i = 0; i < W * H; i++) { look[i * 4] = rgb[i * 3]; look[i * 4 + 1] = rgb[i * 3 + 1]; look[i * 4 + 2] = rgb[i * 3 + 2]; look[i * 4 + 3] = 255; }
-    } else look = data;
-    const start = (y * W + x) * 4;
-    const target = [look[start], look[start + 1], look[start + 2], look[start + 3]];
-    const tol = Math.round(opts.tolerance * 2.55);
-    const same = i => {
-      if (target[3] === 0 && look[i + 3] === 0) return true;   // empty is empty, whatever color it had
-      return Math.abs(look[i] - target[0]) <= tol && Math.abs(look[i + 1] - target[1]) <= tol
-        && Math.abs(look[i + 2] - target[2]) <= tol && Math.abs(look[i + 3] - target[3]) <= tol;
-    };
-    const area = [];
-    if (!opts.contiguous) {
-      for (let p = 0; p < W * H; p++) if (inside(p % W, Math.floor(p / W)) && same(p * 4)) area.push(p);
-      return area;
-    }
-    const seen = new Uint8Array(W * H);
-    const queue = [y * W + x];
-    seen[y * W + x] = 1;
-    while (queue.length) {
-      const p = queue.pop();
-      area.push(p);
-      const px = p % W, py = (p - px) / W;
-      const next = [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]];
-      for (const [nx, ny] of next) {
-        if (!inside(nx, ny)) continue;
-        const q = ny * W + nx;
-        if (seen[q] || !same(q * 4)) continue;
-        seen[q] = 1;
-        queue.push(q);
-      }
-    }
-    return area;
-  }
-
-  // the area in the color, or (Paint = gradient) in a gradient along the line
-  // a -> a + d; no line: across the area, see boxGradientLine()
-  function paintArea(data, area, color, line) {
-    let put = null;
-    if (paintOf('fill') === 'gradient') {
-      if (!line) {
-        let x0 = W, y0 = H, x1 = -1, y1 = -1;
-        for (const p of area) { const px = p % W, py = (p - px) / W; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
-        line = boxGradientLine(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-      }
-      put = gradientPainter(color, line);
-    }
-    // dither: only the pixels of the Bayer pattern below the density get the color,
-    // the others stay as they are or get the other color
-    const other = color === front ? back : front;
-    for (const p of area) {
-      const px = p % W, py = (p - px) / W;
-      if (opts.fillDensity >= 16 || BAYER4[(py & 3) * 4 + (px & 3)] < opts.fillDensity) {
-        if (put) put(data, px, py, px, py); else setPixel(data, px, py, color);
-      } else if (opts.fillRestBack) setPixel(data, px, py, other);
-    }
-  }
-
-  function fillAt(x, y, color) {
-    if (!inside(x, y)) return;
-    const layer = activeLayer();
-    pushUndo();
-    const data = editLayer(layer);
-    paintArea(data, fillArea(x, y, data), color, null);
-    changedAll();
-    useColor(color);
-  }
-
-  // Paint = gradient: the area is found where the press was, dragging sets the
-  // gradient (a click: across the area)
-  function fillGradientTo(p) {
-    const data = stroke.layer.data;
-    data.set(stroke.base);
-    const end = constrain(stroke.start, p, 'line');
-    stroke.end = end;
-    const dx = end.x - stroke.start.x, dy = end.y - stroke.start.y;
-    paintArea(data, stroke.area, stroke.color, dx || dy ? [stroke.start.x + 0.5, stroke.start.y + 0.5, dx, dy] : null);
     changedAll();
   }
 
@@ -1573,16 +1465,6 @@ const PixelEditor = (() => {
       return;
     }
     const color = useBack ? back : front;
-    if (tool === 'fill' && paintOf('fill') !== 'gradient') { fillAt(p.x, p.y, color); return; }
-    if (tool === 'fill') {
-      if (!inside(p.x, p.y)) return;
-      pushUndo();
-      const data = editLayer(layer);
-      stroke = { id: event.pointerId, layer, color, start: p, fillGradient: true, base: data.slice(), area: fillArea(p.x, p.y, data) };
-      fillGradientTo(p);
-      useColor(color);
-      return;
-    }
     if (!layer.visible) status('This layer is hidden: switch on its eye to see what you draw.');
     pushUndo();
     editLayer(layer);
@@ -1636,7 +1518,6 @@ const PixelEditor = (() => {
       return;
     }
     stroke.shift = event.shiftKey;
-    if (stroke.fillGradient) { fillGradientTo(p); return; }
     if (tool === 'line' || tool === 'rect' || tool === 'ellipse') { drawShape(p); return; }
     if (tool === 'distort') {
       if (opts.distortMode === 'push') {
@@ -2085,6 +1966,7 @@ const PixelEditor = (() => {
   function buildTools() {
     const box = $('pxTools');
     for (const t of TOOLS) {
+      if (t.inColorBox) continue;   // its button is in the color box (#pxPick)
       const b = element('button', 'px-tool');
       b.type = 'button';
       b.dataset.tool = t.id;
@@ -2108,6 +1990,8 @@ const PixelEditor = (() => {
       b.classList.toggle('active', b.dataset.tool === id);
       b.setAttribute('aria-pressed', b.dataset.tool === id ? 'true' : 'false');
     }
+    $('pxPick').classList.toggle('active', id === 'picker');
+    $('pxPick').setAttribute('aria-pressed', id === 'picker' ? 'true' : 'false');
     $('pxToolName').textContent = tr(TOOLS.find(t => t.id === id).name);
     canvas.dataset.tool = id;
     showOptions();
@@ -2125,7 +2009,7 @@ const PixelEditor = (() => {
     value.textContent = format(opts[key]);
     input.addEventListener('input', () => { opts[key] = Number(input.value); if (key === 'size') opts.sizes[tool] = opts.size; value.textContent = format(opts[key]); queueRender(); saveOptions(); optionChanged(key); });
     // options that show more options: drawn again when the slider is let go
-    if (key === 'fillDensity' || key === 'gradSteps') input.addEventListener('change', showOptions);
+    if (key === 'gradSteps') input.addEventListener('change', showOptions);
     row.append(name, input, value);
     return row;
   }
@@ -2202,8 +2086,7 @@ const PixelEditor = (() => {
         });
         box.appendChild(row);
         if (paintOf(tool) === 'gradient') {
-          box.appendChild(note(tool === 'fill' ? 'Drag from where the gradient starts to where it ends (a click: across the area).'
-            : tool === 'line' ? 'From the color you draw with at the start of the line to the other one at its end.'
+          box.appendChild(note(tool === 'line' ? 'From the color you draw with at the start of the line to the other one at its end.'
             : tool === 'spray' ? 'The color you draw with in the middle of the spray, the other one at its edge.'
             : 'Over the box of the text: linear top to bottom, the others from its middle.'));
           if (tool !== 'spray') box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
@@ -2215,13 +2098,7 @@ const PixelEditor = (() => {
       } else if (key === 'shape') box.appendChild(selectOption('shape', 'Shape', [['square', 'Square'], ['round', 'Round']]));
       else if (key === 'flow') box.appendChild(rangeOption('flow', 'Flow', 1, 12, 1, v => String(v)));
       else if (key === 'filled') box.appendChild(checkOption('filled', 'filled', 'Fill the shape with the color'));
-      else if (key === 'tolerance') box.appendChild(rangeOption('tolerance', 'Tolerance', 0, 100, 1, v => v + '%'));
-      else if (key === 'contiguous') box.appendChild(checkOption('contiguous', 'only connected pixels', 'Off: every pixel of that color in the layer'));
-      else if (key === 'sampleAll') box.appendChild(checkOption('sampleAll', 'look at all layers', 'The edges of the area come from the whole picture; it is filled on this layer'));
-      else if (key === 'fillDensity') box.appendChild(rangeOption('fillDensity', 'Dither', 1, 16, 1, v => v >= 16 ? tr('solid') : Math.round(v / 16 * 100) + '%'));
-      else if (key === 'fillRestBack') {
-        if (opts.fillDensity < 16) box.appendChild(checkOption('fillRestBack', 'the gaps get the other color', 'Off: the pixels between the dots stay as they are'));
-      } else if (key === 'gradType') {
+      else if (key === 'gradType') {
         box.appendChild(selectOption('gradType', 'Type', [['linear', 'Linear'], ['reflected', 'Reflected'], ['radial', 'Radial'],
           ['diamond', 'Diamond'], ['angle', 'Angle (around)']]));
       } else if (key === 'gradTo') box.appendChild(selectOption('gradTo', 'To', [['back', 'the other color'], ['transparent', 'nothing (see through)']]));
@@ -2369,7 +2246,7 @@ const PixelEditor = (() => {
     if (!saved.opts || typeof saved.opts.sprayRadius !== 'number') opts.sprayRadius = opts.radius;
     opts.sprayRadius = clamp(Math.round(opts.sprayRadius) || 5, 1, 1024);
     opts.particle = clamp(Math.round(opts.particle) || 1, 1, MAX_SIZE);
-    opts.paints = Object.assign({ fill: 'solid', line: 'solid', spray: 'solid', text: 'solid' }, opts.paints && typeof opts.paints === 'object' ? opts.paints : {});
+    opts.paints = Object.assign({ line: 'solid', spray: 'solid', text: 'solid' }, opts.paints && typeof opts.paints === 'object' ? opts.paints : {});
     opts.lastSeconds = clamp(Math.round(opts.lastSeconds) || 0, 0, 600);
     if (Array.isArray(saved.front)) front = saved.front.slice(0, 3);
     if (Array.isArray(saved.back)) back = saved.back.slice(0, 3);
@@ -3670,7 +3547,8 @@ const PixelEditor = (() => {
     box.dataset.key = key;
     box.textContent = '';
     if (!act) { box.textContent = playback ? tr('No tool recorded for this step.') : ''; return; }
-    const tl = TOOLS.find(t => t.id === act.k);
+    // drawings made with a tool that is gone keep it in their history
+    const tl = TOOLS.find(t => t.id === act.k) || { fill: { name: 'Fill' } }[act.k];
     const name = document.createElement('b');
     name.textContent = tr(tl ? tl.name : act.k);
     box.appendChild(name);
@@ -3864,6 +3742,7 @@ const PixelEditor = (() => {
     $('pxFront').addEventListener('input', e => { front = fromHex(e.target.value); showColors(); });
     $('pxBack').addEventListener('input', e => { back = fromHex(e.target.value); showColors(); });
     $('pxHex').addEventListener('change', e => { const c = fromHex(e.target.value); if (c) front = c; showColors(); });
+    $('pxPick').addEventListener('click', () => setTool('picker'));
     $('pxSwap').addEventListener('click', () => { [front, back] = [back, front]; showColors(); });
     for (const id of ['pxFront', 'pxBack']) $(id).addEventListener('change', saveOptions);
 
