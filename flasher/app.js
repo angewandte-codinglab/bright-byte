@@ -648,7 +648,7 @@ async function flashBoard() {
         $('flashError').textContent = advice;
         const help = document.createElement('a');
         help.href = 'unbrick.html';
-        help.textContent = ' unbrick guide';
+        help.textContent = ' recovery guide';
         $('flashError').append(' more help:', help);
     }
     setBusy(false);
