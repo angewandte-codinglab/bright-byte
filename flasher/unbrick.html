@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang='en'><head><meta charset='utf-8'>
-<title>bright-byte unbrick</title>
+<title>bright-byte recovery guide</title>
 <meta name='viewport' content='width=device-width, initial-scale=1'>
 <meta name='description' content='Bring a bright-byte board (Adafruit MatrixPortal ESP32-S3) back after a failed update, without losing its drawings.'>
 <link rel='preload' href='fonts/Doto.woff2' as='font' type='font/woff2' crossorigin>
@@ -14,107 +14,157 @@
 </head><body>
 
 <header class='site-header'>
-  <h1 class='wordmark'><span>un<span class='wordmark-2'>brick</span></span></h1>
-  <p class='tagline'><span>the board does not start, does not show up, or an update stopped half way. work through the cases from the top; most boards are back after case 2.</span></p>
+  <h1 class='wordmark'><span>recovery<span class='wordmark-2'> guide</span></span></h1>
+  <p class='tagline'><span>the board does not start, is not listed, or an update stopped halfway? find your problem below. starting the bootloader by hand solves most of them.</span></p>
   <p class='tagline'><span><a href='./'>back to the updater</a></span></p>
 </header>
 
 <main class='guide'>
 
 <section class='control-group wide-group good-news'>
-  <h2>first: it can not really break</h2>
-  <p>the esp32-s3 starts from a bootloader in its <b>rom</b>, a part of the chip no update can write to. holding <b>boot</b> while it starts always reaches it, whatever is in the flash. from there the firmware can be written again, every time.</p>
-  <p>the drawings, the id (matrixNNNN) and the boot color are in the storage area (0x670000, 1.5 mb). nothing on this page touches it, except the steps marked <span class='danger'>erases the storage</span>, and those come with a backup first.</p>
+  <h2>first: a failed update cannot destroy the board</h2>
+  <p>the esp32-s3 has a small bootloader in its <b>rom</b>, a part of the chip that no update can overwrite. hold <b>boot</b> while the board starts to reach it, then write the firmware again.</p>
+  <p>the drawings, the settings, the id (matrixNNNN) and the boot color are kept in a separate part of the flash, the storage. only the steps marked <span class='danger'>erases the storage</span> or <span class='danger'>overwrites the storage</span> change it. make a backup before any of them.</p>
+</section>
+
+<section class='control-group wide-group good-news'>
+  <h2>what do you see?</h2>
+  <ul>
+    <li><a href='#not-listed'>problem 1: the browser does not list the board</a></li>
+    <li><a href='#update-stopped'>problem 2: the update stopped halfway</a></li>
+    <li><a href='#restarts'>problem 3: the board keeps restarting, or the panels stay dark</a></li>
+    <li><a href='#no-wifi'>problem 4: the board starts, but is not on your wifi</a></li>
+    <li><a href='#storage-unreadable'>problem 5: the storage cannot be read</a></li>
+    <li>the updater says the board did not answer: <a href='#bootloader'>procedure a: start the bootloader by hand</a></li>
+    <li>none of this helps: <a href='#ask'>ask for help</a></li>
+  </ul>
 </section>
 
 <div class='panels'>
 
-<section class='control-group' id='case1'>
-  <h2><span class='step-no'>1</span> no board in the list</h2>
-  <p>the browser list after "connect board" stays empty, or shows nothing like "usb jtag/serial debug unit" or "esp32-s3".</p>
+<section class='control-group wide-group' id='bootloader'>
+  <h2><span class='step-no'>a</span> start the bootloader by hand</h2>
+  <p>use this when the board does not answer, is not listed or keeps restarting.</p>
   <ol>
-    <li>use <b>chrome, edge or opera</b> on a computer. firefox, safari and phones can not open usb serial ports.</li>
-    <li>try another <b>usb-c cable</b>. many cables only carry power - this is the most common cause.</li>
-    <li>plug it into the computer directly, not into a hub or a monitor.</li>
-    <li>close every other program that may hold the port: arduino ide (serial monitor), platformio monitor, cura, a terminal with <code>screen</code>.</li>
-    <li>windows only: if the board shows up in the device manager with a yellow mark, unplug and plug in once more; windows 10/11 needs no driver for it.</li>
-    <li>still empty: go on with case 2.</li>
-  </ol>
-</section>
-
-<section class='control-group' id='case2'>
-  <h2><span class='step-no'>2</span> bootloader by hand</h2>
-  <p>works when the board is silent, restarts again and again, or "connect" says the board did not answer.</p>
-  <ol>
-    <li>plug the board in over usb-c (the panels may stay connected).</li>
+    <li>plug the board into the computer over usb-c. the panels can stay connected.</li>
     <li><b>press and hold boot</b>.</li>
-    <li>while holding it, <b>press reset</b> once and let go of reset.</li>
-    <li><b>let go of boot</b>. the panels stay dark - that is right, the board now waits for new firmware.</li>
-    <li>on the <a href='./'>updater</a>: connect board, pick the port (it is often called "usb jtag/serial debug unit"), update firmware.</li>
-    <li>after the update <b>press reset</b>: a board started by hand stays in the bootloader until then.</li>
+    <li>while holding boot, <b>press and release reset</b>.</li>
+    <li><b>release boot</b>. the panels stay dark. this is expected: the board is waiting for new firmware.</li>
+    <li>open the <a href='./'>updater</a>, press "connect board" and choose the board, often called "usb jtag/serial debug unit". then press "update firmware".</li>
+    <li>after the update, <b>press reset</b>. until then the board stays in its bootloader.</li>
   </ol>
-  <p class='hint'>the buttons sit next to the usb-c socket; their names are printed on the board. if you are unsure which one is boot, look at adafruit's pinout page for the matrixportal s3.</p>
+  <p class='hint'>both buttons are next to the usb-c socket, with their names printed on the board. if you are unsure which is which, see adafruit's pinout page for the matrixportal s3.</p>
 </section>
 
-<section class='control-group' id='case3'>
-  <h2><span class='step-no'>3</span> update stopped half way</h2>
-  <p>the cable came out, the computer went to sleep, or the page shows "update failed".</p>
+<section class='control-group' id='not-listed'>
+  <h2><span class='step-no'>1</span> the browser does not list the board</h2>
+  <p>after "connect board", the browser's list is empty or shows nothing like "usb jtag/serial debug unit" or "esp32-s3".</p>
   <ol>
-    <li>read what the page says. <b>"the drawings could not be put back"</b>: do not update again. connect the board (case 2 if it does not answer) and write the backup file the page saved: backup &gt; restore. only then go on.</li>
-    <li>every other message: the storage was not written to, the drawings, id and boot color are still there.</li>
-    <li>unplug the board, plug it in again.</li>
-    <li>do case 2 (bootloader by hand), then update again. it does not matter which part was written before.</li>
-    <li>the update keeps failing at the same point: another cable, another usb port, then once more.</li>
+    <li>use <b>chrome, edge or opera</b> on a computer. the updater does not work in firefox, in safari or on phones.</li>
+    <li>try another <b>usb-c cable</b>. many cables carry only power; this is the most common cause.</li>
+    <li>plug the board directly into the computer, not into a hub or a monitor.</li>
+    <li>on windows, if the device manager shows the board with a yellow mark, unplug it and plug it in again. windows 10 and 11 need no extra driver.</li>
+    <li>still not listed? follow <a href='#bootloader'>procedure a</a>.</li>
   </ol>
+  <p class='hint'>if the board is listed but its port does not open, close every other program that may be using it: the arduino serial monitor, the platformio monitor, cura or a terminal running <code>screen</code>.</p>
 </section>
 
-<section class='control-group' id='case4'>
-  <h2><span class='step-no'>4</span> starts, then restarts or stays dark</h2>
-  <p>the boot screen shows briefly and starts over, or the panels stay dark after the update.</p>
+<section class='control-group' id='update-stopped'>
+  <h2><span class='step-no'>2</span> the update stopped halfway</h2>
+  <p>the cable came out, the computer went to sleep, or the updater reported an error. what does the updater say?</p>
+  <p><b>"the firmware is written, but the drawings could not be put back"</b></p>
   <ol>
-    <li>on the updater, in the console: <b>listen</b>, then <b>restart board</b>. the board prints what it does.</li>
-    <li><code>brownout detector was triggered</code> or restarts as soon as the panels light up: too little power. use a 5 v supply with 4 - 6 a instead of usb only, or lower the brightness.</li>
-    <li><code>guru meditation error</code> or <code>panic</code> again and again: copy the console (button "copy") and send it along with your question. then flash the newest release (case 2); if it keeps crashing, see case 6.</li>
-    <li>no <code>[OK] mDNS: http://matrixNNNN.local</code> line: the board did not find a known wifi and opened its own network, named by its id. its line in the console says which.</li>
+    <li>do not update again yet. the good copy of the storage is in the backup file the updater saved.</li>
+    <li>connect the board. if it does not answer, follow the first four steps of <a href='#bootloader'>procedure a</a>.</li>
+    <li>in the backup panel, choose that file if it is not already selected, then press "write backup to board" <span class='danger'>overwrites the storage</span>.</li>
   </ol>
-</section>
-
-<section class='control-group' id='case5'>
-  <h2><span class='step-no'>5</span> "storage holds data that does not mount"</h2>
-  <p>the console shows <code>[FAIL] storage holds data that does not mount - NOT formatted</code>. the firmware does not format it, so nothing is lost yet, but nothing is saved either.</p>
+  <p><b>"writing the backup failed"</b></p>
   <ol>
-    <li>updater: connect board, <b>download backup</b>. keep the file.</li>
-    <li>update to the newest release. a newer firmware often reads what an older one could not.</li>
-    <li>still failing: the storage itself is damaged. only now, and only with the backup file in hand, empty it (case 6, step "empty the storage"). the board then starts as a new one: name "matrix", own network, no drawings.</li>
-    <li>send the backup file along with your question: drawings can often be read out of it.</li>
+    <li>the storage may be incomplete. connect again and write the same backup file once more.</li>
+  </ol>
+  <p><b>"update failed - the storage was not written to"</b></p>
+  <ol>
+    <li>your drawings, id and boot color are still on the board. follow <a href='#bootloader'>procedure a</a> to update again.</li>
+    <li>if it keeps failing at the same point, try another cable and another usb port.</li>
+  </ol>
+  <p><b>the updater was closed, or shows no message</b></p>
+  <ol>
+    <li>follow <a href='#bootloader'>procedure a</a>, but press "download backup" before "update firmware".</li>
+    <li>if drawings are missing afterwards, write back the backup file saved during the first update, if there is one.</li>
   </ol>
 </section>
 
-<section class='control-group wide-group' id='case6'>
-  <h2><span class='step-no'>6</span> last resort: esptool on the command line</h2>
-  <p>when the page itself can not help (no chrome at hand, the port opens but writing fails). needs python 3 and the board in its bootloader (case 2). replace <code>PORT</code> with the board's port: <code>COM5</code> on windows, <code>/dev/cu.usbmodem101</code> on a mac, <code>/dev/ttyACM0</code> on linux.</p>
+<section class='control-group' id='restarts'>
+  <h2><span class='step-no'>3</span> the board keeps restarting, or the panels stay dark</h2>
+  <ol>
+    <li>press <b>reset</b> once. after an update the board may still be in its bootloader.</li>
+    <li>in the updater's console, press "listen", then "restart board". the board reports what it is doing.</li>
+    <li><b>the console shows <code>Brownout detector was triggered</code>, or the board restarts as soon as the panels light up:</b> it gets too little power. unplug the panels from the board; if it now starts, use a 5 v supply with 4 to 6 a for the panels. you can also lower the brightness once the board runs.</li>
+    <li><b>the console keeps showing <code>Guru Meditation Error</code> or <code>panic</code>:</b> the firmware crashes. press "copy" to keep the console text, then install the newest release with <a href='#bootloader'>procedure a</a>. if it still crashes, <a href='#ask'>ask for help</a> or continue with <a href='#esptool'>procedure b</a>.</li>
+    <li><b>the console looks normal, but the panels stay dark:</b> check the ribbon cable, the 5 v cable to the panels and "panel count" in the board's settings. the ribbon cable belongs in the panel's input socket; the arrows printed on the panel point away from it.</li>
+  </ol>
+</section>
+
+<section class='control-group' id='no-wifi'>
+  <h2><span class='step-no'>4</span> the board starts, but is not on your wifi</h2>
+  <p>the console shows <code>[WARN] No known WiFi. Hotspot '...' (WPA2) on</code>. the board found no wifi it knows and opened its own network.</p>
+  <ol>
+    <li>join the network named in that line.</li>
+    <li>open the address at the end of the line in a browser.</li>
+    <li>enter your wifi in the board's settings.</li>
+  </ol>
+</section>
+
+<section class='control-group' id='storage-unreadable'>
+  <h2><span class='step-no'>5</span> the storage cannot be read</h2>
+  <p>the console shows <code>[FAIL] storage holds data that does not mount - NOT formatted</code>. the storage is damaged or was written by other firmware. the board leaves it untouched, but cannot save anything new.</p>
+  <ol>
+    <li>in the updater, connect the board and press "download backup". keep the file.</li>
+    <li>update to the newest release. it may be able to read the storage.</li>
+    <li>if not, <a href='#ask'>ask for help</a> before you erase anything: the drawings may be recoverable from the backup file.</li>
+    <li>to start afresh, empty the storage with <a href='#empty-storage'>step 3 of procedure b</a>. the board then starts like a new one: named "matrix", with its own network and no drawings.</li>
+  </ol>
+</section>
+
+<section class='control-group wide-group' id='esptool'>
+  <h2><span class='step-no'>b</span> use esptool on the command line</h2>
+  <p>use this when the updater cannot help: chrome is not available, or the port opens but writing fails. you need python 3, and the board in its bootloader (the first four steps of <a href='#bootloader'>procedure a</a>).</p>
+  <p>in every command, replace <code>PORT</code> with the board's port, for example <code>COM5</code> on windows, <code>/dev/cu.usbmodem101</code> on a mac or <code>/dev/ttyACM0</code> on linux. install esptool first:</p>
   <pre class='cmd'>python3 -m pip install esptool</pre>
-  <p><b>1. back up the storage</b> (drawings, settings, wifi, id, boot color) - always first:</p>
+  <p class='hint'>on windows, type <code>py</code> instead of <code>python3</code>. newer versions of esptool warn that names such as <code>write_flash</code> are deprecated; the commands still work.</p>
+
+  <p><b>1. back up the storage.</b> always do this first. it saves the drawings, settings, wifi, id and boot color.</p>
   <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT read_flash 0x670000 0x180000 bright-byte-backup.bin</pre>
-  <p><b>2. write the firmware</b> - the four files of a release from this site (<code>firmware/&lt;version&gt;-en/</code>), the storage is not touched:</p>
+
+  <p><b>2. write the firmware.</b> the storage is not touched. download these four files into one folder and run the command there:</p>
+  <p id='firmwareFiles'>the files are listed here when this site has a release.</p>
   <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT write_flash 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 otadata.bin 0x10000 app.bin</pre>
-  <p>or from your own build: <code>pio run -e matrixportal_esp32s3 -t upload</code> (also leaves the storage alone).</p>
-  <p><b>3. only if steps 1 and 2 did not help - erase everything</b> <span class='danger'>erases the storage</span>, then write the firmware again (step 2):</p>
-  <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT erase_flash</pre>
-  <p><b>empty the storage only</b> (case 5) <span class='danger'>erases the storage</span>:</p>
+  <p>if you have the source code, <code>pio run -e matrixportal_esp32s3 -t upload</code> builds and writes your own firmware instead.</p>
+  <p>press reset. if the board starts, you are done. the next steps are only for boards that still do not work.</p>
+
+  <p id='empty-storage'><b>3. empty the storage only.</b> <span class='danger'>erases the storage</span> do this if the storage cannot be read (<a href='#storage-unreadable'>problem 5</a>). the firmware stays.</p>
   <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT erase_region 0x670000 0x180000</pre>
-  <p><b>4. put the backup back</b> - after an erase, if the storage was not what broke the board. or on the updater: backup &gt; restore.</p>
+
+  <p><b>4. erase the whole board.</b> <span class='danger'>erases the storage</span> do this only if nothing above helped. it removes the firmware too, so repeat step 2 afterwards.</p>
+  <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT erase_flash</pre>
+
+  <p><b>5. write the backup back.</b> <span class='danger'>overwrites the storage</span> do this after an erase, unless the storage itself was the problem. "write backup to board" in the updater does the same.</p>
   <pre class='cmd'>python3 -m esptool --chip esp32s3 --port PORT write_flash 0x670000 bright-byte-backup.bin</pre>
-  <p class='hint'>after every command: press reset. a board without its id after an erase gets a new one with <code>python3 tools/flash.py --new-name</code>, or keeps "matrix".</p>
+
+  <p class='hint'>press reset only after the last command: it takes the board out of its bootloader. if a command cannot connect, repeat the first four steps of <a href='#bootloader'>procedure a</a>.</p>
+  <p class='hint'>the backup also brings back the id. without a backup the board is called "matrix"; if you have the source code, <code>python3 tools/flash.py --new-name</code> flashes it again and gives it a new id.</p>
 </section>
 
-<section class='control-group' id='case7'>
-  <h2><span class='step-no'>7</span> still nothing</h2>
-  <ol>
-    <li>the board does not show up even in the bootloader (case 2) with two different cables and computers: the usb socket or the board is damaged.</li>
-    <li>the board answers in the console, but the panels stay dark: check the ribbon cable (it goes into the panel's input socket; the arrows printed on the panel point away from it), the 5 v cable to the panels, and the panel count under settings.</li>
-    <li>ask with: what you did, what the panels show, the copied console text, and the backup file if you have one.</li>
-  </ol>
+<section class='control-group wide-group' id='ask'>
+  <h2>ask for help</h2>
+  <p>if the board is not listed even in its bootloader, with two different cables and on two computers, the usb socket or the board itself is probably damaged.</p>
+  <p>for any question, write to <a href='mailto:codinglab@uni-ak.ac.at'>codinglab@uni-ak.ac.at</a> and include:</p>
+  <ul>
+    <li>what you did and what the updater said</li>
+    <li>what the panels show</li>
+    <li>the copied console text</li>
+  </ul>
+  <p><b>do not send the backup file unasked.</b> it contains your wifi password and the board's login password in readable form. if the file is needed to recover your drawings, change those passwords afterwards.</p>
 </section>
 
 </div>
@@ -123,4 +173,27 @@
 <footer>
   <p>bright-byte - agpl 3.0 or later. <a href='./'>back to the updater</a></p>
 </footer>
+
+<script>
+// links to the files of the newest release, for esptool (procedure b, step 2)
+(async () => {
+  try {
+    const { builds } = await (await fetch('firmware/manifest.json', { cache: 'no-store' })).json();
+    const newest = builds.filter((build) => build.version === builds[0].version);
+    const box = document.getElementById('firmwareFiles');
+    const lines = newest.map((build) => {
+      const line = document.createElement('span');
+      line.append(`${{ en: 'english', de: 'german' }[build.lang] || build.lang} web page (${build.version}): `);
+      build.files.forEach((file, index) => {
+        const link = document.createElement('a');
+        link.href = file.path;
+        link.download = link.textContent = file.path.split('/').pop();
+        line.append(index ? ', ' : '', link);
+      });
+      return line;
+    });
+    if (lines.length) box.replaceChildren(...lines.flatMap((line, index) => index ? [document.createElement('br'), line] : [line]));
+  } catch (e) { /* no release on this site: the note stays */ }
+})();
+</script>
 </body></html>

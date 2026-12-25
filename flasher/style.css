@@ -286,13 +286,13 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .modal-close { float: right; padding: 0 6px; background: none; border: none; color: var(--text-muted); font-size: 18px; line-height: 1; }
 .modal-close:hover { color: var(--text-primary); }
 
-/* ---------------- unbrick guide ---------------- */
+/* ---------------- recovery guide (unbrick.html) ---------------- */
 
 .guide .good-news { margin-bottom: 15px; border-left: 2px solid var(--ok); }
 .guide h2 { cursor: default; }
 .guide h2::before { content: none; }
 .guide p { margin: 8px 0; }
-.guide ol { margin: 8px 0; padding-left: 22px; }
+.guide ol, .guide ul { margin: 8px 0; padding-left: 22px; }
 .guide li { margin: 6px 0; }
 .guide li::marker { color: var(--text-muted); }
 .guide b { font-weight: normal; color: var(--accent); }
