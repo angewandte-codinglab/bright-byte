@@ -55,7 +55,18 @@ If no known WiFi can be joined the board opens its own WPA2 network named by its
 
 ## Settings
 
-The settings of the board have their own page, `/settings`: WiFi, name and login, the look of the page, image, dithering, panels, schedule and motion sensor. The wheel on the pixel editor page keeps theme and WiFi. The **Display** module next to the editor has brightness, bit depth, black floor and **vary colors** (hue, saturation and brightness stray a little from pixel to pixel, only on the panels).
+The settings of the board have their own page, `/settings`: WiFi, name and login, the look of the page, image, dithering, panels, schedule and motion sensor. The wheel on the pixel editor page keeps theme and WiFi.
+
+The board keeps up to 8 WiFi networks entered on the page or over USB, newest first, then those of `secrets.h`. Per network you choose whether its name and the IP are shown while the board starts. Saved passwords can be replaced, never read, and the names of `secrets.h` networks are not listed on the page. A board that had one network saved keeps it. The **Display** module next to the editor has brightness, bit depth, black floor and **vary colors** (hue, saturation and brightness stray a little from pixel to pixel, only on the panels).
+
+## Settings over USB (locked out?)
+Plug the board in, open `tools/usb_settings.html` in Chrome or Edge and press *Connect*: add, edit or forget WiFi networks, switch the board's own WiFi back on, switch the web login off, rename, restart. Without the page: a serial monitor at 115200 baud takes one JSON command per line (`{"cmd":"status"}`, see `usb_console.ino`). Passwords can be set over USB, never read.
+
+## Security
+* The page is plain `http`: a WiFi password typed there can be read by someone who listens on that network (on the board's own WiFi: someone who knows its password). On a network you do not trust, add it over USB instead.
+* The board never sends a saved WiFi password back. It is stored unencrypted on the board: whoever has the board and a cable can read the flash.
+* On a known WiFi the page asks for no login: everyone on that network can change settings.
+* The board refuses requests that come from other web sites open in your browser.
 
 ## Pixel editor
 

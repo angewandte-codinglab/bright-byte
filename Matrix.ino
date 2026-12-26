@@ -12,6 +12,7 @@
      storage.ino        panel settings and the file helpers (LittleFS)
      settings_json.ino  settings <-> JSON
      wifi_setup.ino     WiFi and http://<name>.local (name: device_settings.ino)
+     usb_console.ino    settings over the USB cable (tools/usb_settings.html)
      schedule.ino       turns the panel on and off at set times
      motion.ino         the board's accelerometer: the motion pen of the Pixels tab
      last_content.ino   shows the last drawing again after a reboot
@@ -82,6 +83,7 @@ static void webTask(void*) {
     handleOta();
     maintainWifi();          // hotspot when no known network is there
     handleWebServer();       // takes the lock itself, per request
+    handleUsbConsole();      // settings over the USB cable (usb_console.ino)
     delay(1);                // nothing to do most of the time: the core is free for the WiFi
   }
 }
@@ -91,6 +93,7 @@ void setup() {
   // every print waited 20 x 100 ms (MultiPanel: the animation stopped for 2 s every few seconds).
   // Timeout 0 = a line that does not fit is dropped; the bigger buffer keeps bursts for a monitor.
   Serial.setTxBufferSize(4096);
+  Serial.setRxBufferSize(1024);   // a command line of usb_console.ino
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);
   delay(200);
