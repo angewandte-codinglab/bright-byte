@@ -3367,6 +3367,9 @@ const PixelEditor = (() => {
   const MAX_SUBS = 120;       // ... and per stroke this many (more: every second one goes, the gap doubles)
   const STEP_PAUSE = 250;     // ms before the first picture of the next step
   const END_PAUSE = 400;      // ms a step without pictures during it is shown
+  // Playback "as drawn", so every step can be seen (at Speed 4; same numbers in pixel_playback.ino):
+  const MIN_STROKE = 800;     // a stroke drawn faster than this is stretched to it
+  const MIN_HOLD = 600;       // a finished step stays at least this long
 
   // what the picture after the step snap has
   function infoAfter(snap) {
@@ -3714,9 +3717,35 @@ const PixelEditor = (() => {
     const hold = (opts.playLoop || opts.playDirection === 'pingpong') && (p.pos === 0 || p.pos === last) ? 1000 : 0;
     if (!opts.playRealtime) return fixed + hold;
     const dir = opts.playDirection === 'backward' ? -1 : opts.playDirection === 'pingpong' ? p.dir : 1;
-    const info = frameInfo.get(p.frames[dir > 0 ? p.pos + 1 : p.pos]);
-    if (!info || info.dt === undefined) return fixed + hold;
-    return clamp(info.dt, 40, 600) * 4 / opts.playSpeed + hold;   // min 40 ms: the first pictures of a stroke are close together
+    const next = dir > 0 ? p.pos + 1 : p.pos;   // the picture whose timing counts
+    if (next < 1 || next > last) return fixed + hold;
+    let ms = drawnMs(p.frames[next]) + strokeStretch(p.frames, next);
+    if (endsStep(p.frames[p.pos])) ms = Math.max(ms, MIN_HOLD);
+    return ms * 4 / opts.playSpeed + hold;
+  }
+
+  // pictures without timing: a step each, 1000 / 4 ms
+  function endsStep(frame) {
+    const info = frameInfo.get(frame);
+    return !info || info.dt === undefined || !!info.end;
+  }
+
+  function drawnMs(frame) {
+    const info = frameInfo.get(frame);
+    // min 40 ms: the first pictures of a stroke are close together; long pauses are cut
+    return !info || info.dt === undefined ? 250 : clamp(info.dt, 40, 600);
+  }
+
+  // ms added before picture k when the stroke it belongs to is shorter than MIN_STROKE
+  // (counted from its first picture to its last, spread evenly)
+  function strokeStretch(frames, k) {
+    let first = k, end = k;
+    while (first > 0 && !endsStep(frames[first - 1])) first--;
+    while (end < frames.length - 1 && !endsStep(frames[end])) end++;
+    if (k === first || end === first) return 0;
+    let sum = 0;
+    for (let i = first + 1; i <= end; i++) sum += drawnMs(frames[i]);
+    return Math.max(0, MIN_STROKE - sum) / (end - first);
   }
 
   function tickPlayback() {

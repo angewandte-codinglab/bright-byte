@@ -28,11 +28,15 @@
 
 static const size_t PLAY_MAX_STEPS = 2000;
 static const size_t PLAY_UNDO_CAP = 1024 * 1024;   // bytes for the way back (PSRAM)
+// "as drawn", at Speed 4 (same numbers in web/pixel_editor.js):
+static const float PLAY_MIN_STROKE = 800;          // a stroke drawn faster is stretched to this
+static const float PLAY_MIN_HOLD = 600;            // a finished step stays at least this long
 
 struct PlayStep {
   uint16_t x, y, w, h;
   uint16_t dt;          // ms it took to draw this step
   bool hasDt;
+  bool end;             // the picture it makes is a finished step
   uint32_t runsAt;      // in playRuns
   uint32_t runsLen;
   uint32_t undoAt;      // in playUndo (w * h * 3 bytes), when playUndo exists
@@ -176,8 +180,28 @@ static void playSeek(int pos) {
   playChanged = true;
 }
 
-// ms before the next picture, like the page: as long as it took to draw (Speed 4 = as drawn,
-// pauses cut to 600 ms), or 1000 / Speed
+// picture n is a finished step (0 = the first; steps without timing: each one is)
+static bool playEndsStep(int n) { return n <= 0 || playSteps[n - 1].end; }
+
+// ms it took to draw picture n (>= 1): at least 40, long pauses cut to 600
+static float playDrawnMs(int n) {
+  const PlayStep& s = playSteps[n - 1];
+  return s.hasDt ? (float)constrain((int)s.dt, 40, 600) : 250.0f;
+}
+
+// ms added before picture k when its stroke is shorter than PLAY_MIN_STROKE (spread evenly)
+static float playStretch(int k) {
+  int first = k, end = k;
+  while (first > 0 && !playEndsStep(first - 1)) first--;
+  while (end < playCount && !playEndsStep(end)) end++;
+  if (k == first || end == first) return 0;
+  float sum = 0;
+  for (int i = first + 1; i <= end; i++) sum += playDrawnMs(i);
+  return max(0.0f, PLAY_MIN_STROKE - sum) / (end - first);
+}
+
+// ms before the next picture, like the page: as long as it took to draw (Speed 4 = as drawn),
+// quick strokes and finished steps long enough to be seen; or 1000 / Speed
 static unsigned long playDelay() {
   unsigned long fixed = 1000UL / max(playSpeed, 1);
   // 1 s hold at the first and last picture when it loops or turns round
@@ -185,9 +209,11 @@ static unsigned long playDelay() {
   unsigned long hold = fixed - 1000UL / max(playSpeed, 1);
   if (!playRealtime) return fixed;
   int dir = playDirection == 1 ? -1 : playDirection == 2 ? playDir : 1;
-  int stepIndex = dir > 0 ? playPos : playPos - 1;   // the step that makes the next picture
-  if (stepIndex < 0 || stepIndex >= playCount || !playSteps[stepIndex].hasDt) return fixed;
-  return (unsigned long)constrain((int)playSteps[stepIndex].dt, 40, 600) * 4 / max(playSpeed, 1) + hold;
+  int next = dir > 0 ? playPos + 1 : playPos;        // the picture whose timing counts
+  if (next < 1 || next > playCount) return fixed;
+  float ms = playDrawnMs(next) + playStretch(next);
+  if (playEndsStep(playPos)) ms = max(ms, PLAY_MIN_HOLD);
+  return (unsigned long)(ms * 4 / max(playSpeed, 1)) + hold;
 }
 
 // the next picture in the direction; false at the end (no loop)
@@ -308,6 +334,7 @@ bool startPixelPlayback(int index) {
     s.x = x; s.y = y; s.w = w; s.h = h;
     s.hasDt = d.size() >= 10;
     s.dt = s.hasDt ? (uint16_t)constrain((int)(d[6] | 0), 0, 65535) : 0;
+    s.end = !s.hasDt || (d[9] | 0) != 0;
     s.runsAt = runsUsed;
     s.runsLen = length;
     s.undoAt = 0;
