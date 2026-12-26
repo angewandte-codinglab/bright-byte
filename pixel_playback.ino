@@ -15,6 +15,12 @@
    Every step is kept as its packed runs (decoded from base64 once); for the
    way back (Backward, Back and forth) the pixels a step covered are kept too.
 
+   playback.from / playback.to (picture numbers, 0 = the first picture): only that
+   part plays. The steps before "from" are drawn into the first picture once and
+   not kept, those after "to" are not read. No values (drawings saved before they
+   existed) = everything. A part that does not loop stays on its last picture;
+   the whole recording ends in the drawing itself.
+
    It plays into its own picture (playRgb): the finished drawing (imageRgb,
    also /lastImage.rgb) is never touched. A page that draws, the code Play,
    Stop ends the playback, and the drawing is shown again.
@@ -52,6 +58,8 @@ static int playPos = 0;                 // the picture shown now
 static int playDir = 1;
 static bool playTurned = false;
 static bool playActive = false;
+static bool playPart = false;           // only a part plays (from / to)
+static bool playEnded = false;          // the part is over: its last picture stays
 static bool playChanged = false;        // playRgb changed: present
 static unsigned long playNextAtMs = 0;
 static int playSpeed = 4, playDirection = 0;   // 0 forward, 1 backward, 2 back and forth
@@ -242,8 +250,11 @@ static bool playAdvance() {
 // loop(): the next step when it is due. True when the picture changed.
 bool updatePixelPlayback() {
   if (!playActive) return false;
-  if (millis() >= playNextAtMs) {
-    if (!playAdvance()) { stopPixelPlayback(); return true; }
+  if (!playEnded && millis() >= playNextAtMs) {
+    if (!playAdvance()) {
+      if (!playPart) { stopPixelPlayback(); return true; }
+      playEnded = true;   // not the finished drawing: it was left out on purpose
+    }
     playNextAtMs = millis() + playDelay();
   }
   bool changed = playChanged;
@@ -292,10 +303,18 @@ bool startPixelPlayback(int index) {
     return false;
   }
 
+  // the part that plays (same rule as trimBounds() in web/pixel_editor.js)
+  int last = min((int)diffs.size(), (int)PLAY_MAX_STEPS);
+  int from = pb["from"] | 0, to = pb["to"] | 0;
+  if (from < 0 || from >= last) from = 0;
+  if (to <= from || to > last) to = last;
+  playPart = from > 0 || to < last;
+  playEnded = false;
+
   size_t bufferBytes = (size_t)MATRIX_WIDTH * MAX_PANEL_COUNT * PIXELS_PER_PANEL * 3;
   playRgb = (uint8_t*)playAlloc(bufferBytes);
   playBase = (uint8_t*)playAlloc(bufferBytes);
-  playSteps = (PlayStep*)playAlloc(sizeof(PlayStep) * min((size_t)diffs.size(), PLAY_MAX_STEPS));
+  playSteps = (PlayStep*)playAlloc(sizeof(PlayStep) * (to - from));
   if (!playRgb || !playBase || !playSteps) { freePlayback(); return false; }
   memset(playRgb, 0, bufferBytes);
 
@@ -310,26 +329,32 @@ bool startPixelPlayback(int index) {
     if (ok) playApplyRuns(runs, length, 0, 0, playWidth, playHeight, nullptr);
     free(runs);
     if (!ok) { Serial.println("[WARN] playback: the first picture is broken"); freePlayback(); return false; }
-    memcpy(playBase, playRgb, bufferBytes);
   }
 
   // the steps: all runs in one block (a broken step ends the list there, like the page)
-  size_t runsTotal = 0;
+  size_t runsTotal = 0, runsBefore = 0;   // runsBefore: the biggest one before "from" (only drawn, not kept)
+  int number = 0;
   for (JsonVariantConst d : diffs) {
+    if (number >= to) break;
     const char* text = d.size() >= 5 ? (d[4] | "") : "";
-    runsTotal += strlen(text) / 4 * 3 + 3;
+    size_t bytes = strlen(text) / 4 * 3 + 3;
+    if (number++ < from) runsBefore = max(runsBefore, bytes);
+    else runsTotal += bytes;
   }
+  runsTotal = max(runsTotal, runsBefore);
   playRuns = (uint8_t*)playAlloc(runsTotal + 4);
   if (!playRuns) { freePlayback(); return false; }
   size_t runsUsed = 0, undoBytes = 0;
+  number = 0;
   for (JsonVariantConst d : diffs) {
-    if (playCount >= (int)PLAY_MAX_STEPS || d.size() < 5) break;
+    if (number >= to || d.size() < 5) break;
     int x = d[0] | -1, y = d[1] | -1, w = d[2] | 0, h = d[3] | 0;
     if (!(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= playWidth && y + h <= playHeight)) break;
     const char* text = d[4] | "";
     size_t length = 0;
     if (mbedtls_base64_decode(playRuns + runsUsed, runsTotal + 4 - runsUsed, &length, (const unsigned char*)text, strlen(text)) != 0) break;
     if (!runsFit(playRuns + runsUsed, length, (size_t)w * h)) break;
+    if (number++ < from) { playApplyRuns(playRuns + runsUsed, length, x, y, w, h, nullptr); continue; }
     PlayStep& s = playSteps[playCount];
     s.x = x; s.y = y; s.w = w; s.h = h;
     s.hasDt = d.size() >= 10;
@@ -342,6 +367,7 @@ bool startPixelPlayback(int index) {
     undoBytes += (size_t)w * h * 3;
     playCount++;
   }
+  memcpy(playBase, playRgb, bufferBytes);   // the steps before "from" are in it
   doc.clear();   // the JSON is not needed any more: its PSRAM is free again
   if (playCount < 1) { Serial.println("[WARN] playback: no usable steps"); freePlayback(); return false; }
 
@@ -358,7 +384,7 @@ bool startPixelPlayback(int index) {
       }
     }
   }
-  memcpy(playRgb, playBase, bufferBytes);
+  memcpy(playRgb, playBase, bufferBytes);   // playUndo was filled going forward
   playPos = 0;
 
   // where it starts (as the page's Play does): Backward at the last picture, the others at the first

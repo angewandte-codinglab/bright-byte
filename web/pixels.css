@@ -229,6 +229,18 @@
 /* ---- Playback (pixel_editor.js) ---- */
 .px-play-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 #pxPlayback.px-playing > h2 { color: var(--wait); }
+/* start and end of the playback: two handles under the Step slider, the rest dimmed on both */
+.px-trim { position: relative; height: 20px; margin-top: -4px; background: var(--bg-control-active); touch-action: none; }
+.px-trim[hidden] { display: none; }
+.px-trim-dim { position: absolute; inset: 0; pointer-events: none; }
+.px-trim-dim::before, .px-trim-dim::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: var(--trim-from, 0%); background: var(--bg-panel); opacity: 0.7; }
+.px-trim-dim::after { left: var(--trim-to, 100%); right: 0; width: auto; }
+.px-trim-handle { position: absolute; top: 0; left: var(--trim-from, 0%); width: 14px; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--accent); cursor: ew-resize; touch-action: none; }
+#pxTrimTo { left: auto; right: calc(100% - var(--trim-to, 100%)); }
+.px-trim-handle:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.px-trim-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; font-size: var(--font-size-small); color: var(--text-secondary); }
+.px-trim-buttons button:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) { .px-trim { height: 44px; } .px-trim-handle { width: 28px; } }
 .px-play-info { min-height: 1.4em; margin: 4px 0; font-size: var(--font-size-small); color: var(--text-primary); }
 .px-swatch { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; border: 1px solid var(--text-secondary); border-radius: 2px; }
 /* Keys and tips: full text color (the dim comment color was hard to read) */

@@ -164,7 +164,16 @@ browser by itself; Save keeps it on the board for every browser.</pre>
     </div>
     <div class='slider-container'><span class='slider-label'>Step</span>
       <input type='range' id='pxPlayPos' min='0' max='0' value='0'>
-      <span class='slider-value' id='pxPlayPosValue'>-</span></div>
+      <span class='slider-value' id='pxPlayPosValue'>-</span><span class='px-trim-dim'></span></div>
+    <div class='px-trim' id='pxTrim' hidden><span class='px-trim-dim'></span>
+      <button type='button' class='px-trim-handle' id='pxTrimFrom' role='slider' aria-label='Start of the playback' title='Drag: where the playback starts'></button>
+      <button type='button' class='px-trim-handle' id='pxTrimTo' role='slider' aria-label='End of the playback' title='Drag: where the playback ends'></button></div>
+    <div class='px-trim-buttons'>
+      <button type='button' class='btn-io btn-sm' id='pxTrimStart' title='The playback starts at the step shown now. Nothing is cut away.'>Start here</button>
+      <button type='button' class='btn-io btn-sm' id='pxTrimEnd' title='The playback ends at the step shown now. Nothing is cut away.'>End here</button>
+      <button type='button' class='btn-io btn-sm' id='pxTrimAll' title='Play everything again, from the first to the last step'>Whole recording</button>
+      <span id='pxTrimText'></span>
+    </div>
     <div class='slider-container'><span class='slider-label' title='How many steps a second'>Speed</span>
       <input type='range' id='pxPlaySpeed' min='1' max='30' value='4'>
       <span class='slider-value' id='pxPlaySpeedValue'></span></div>
@@ -1427,6 +1436,18 @@ h1.wordmark {
 /* ---- Playback (pixel_editor.js) ---- */
 .px-play-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 #pxPlayback.px-playing > h2 { color: var(--wait); }
+/* start and end of the playback: two handles under the Step slider, the rest dimmed on both */
+.px-trim { position: relative; height: 20px; margin-top: -4px; background: var(--bg-control-active); touch-action: none; }
+.px-trim[hidden] { display: none; }
+.px-trim-dim { position: absolute; inset: 0; pointer-events: none; }
+.px-trim-dim::before, .px-trim-dim::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: var(--trim-from, 0%); background: var(--bg-panel); opacity: 0.7; }
+.px-trim-dim::after { left: var(--trim-to, 100%); right: 0; width: auto; }
+.px-trim-handle { position: absolute; top: 0; left: var(--trim-from, 0%); width: 14px; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--accent); cursor: ew-resize; touch-action: none; }
+#pxTrimTo { left: auto; right: calc(100% - var(--trim-to, 100%)); }
+.px-trim-handle:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.px-trim-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; font-size: var(--font-size-small); color: var(--text-secondary); }
+.px-trim-buttons button:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) { .px-trim { height: 44px; } .px-trim-handle { width: 28px; } }
 .px-play-info { min-height: 1.4em; margin: 4px 0; font-size: var(--font-size-small); color: var(--text-primary); }
 .px-swatch { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; border: 1px solid var(--text-secondary); border-radius: 2px; }
 /* Keys and tips: full text color (the dim comment color was hard to read) */
@@ -2966,6 +2987,7 @@ const PixelEditor = (() => {
     redoStack.push(redoSnap);
     restore(snap);
     updateUndoButtons();
+    showTrim();
   }
 
   function redo() {
@@ -2978,6 +3000,7 @@ const PixelEditor = (() => {
     undoStack.push(undoSnap);
     restore(snap);
     updateUndoButtons();
+    showTrim();
   }
 
   function updateUndoButtons() {
@@ -5208,6 +5231,11 @@ const PixelEditor = (() => {
       speed: opts.playSpeed, realtime: opts.playRealtime ? 1 : 0, loop: opts.playLoop ? 1 : 0,
       direction: opts.playDirection, glow: opts.playGlow, auto: opts.playAuto ? 1 : 0,
     };
+    // from / to: the part that plays, picture numbers (0 = the first); no value = up to that end.
+    // In a file they count the pictures kept in it (below), here those of the page.
+    const trim = trimOf();
+    if (trim.from) doc.playback.from = trim.from;
+    if (trim.to) doc.playback.to = trim.to;
     const text = JSON.stringify(doc);
     if (!withSteps) return text;
     // what is left of the board's limit for one drawing (the oldest steps are left out)
@@ -5215,6 +5243,11 @@ const PixelEditor = (() => {
     // left of the board's limit for one drawing; the oldest steps are left out
     const steps = stepsToFile(playbackFrames(), Math.min(MAX_STEPS_BYTES, MAX_DRAWING_BYTES - text.length - 300));
     if (!steps) return text;
+    const inFile = trimInFile(trim, steps.kept);
+    delete steps.kept;
+    delete doc.playback.from; delete doc.playback.to;
+    if (inFile.from) doc.playback.from = inFile.from;
+    if (inFile.to) doc.playback.to = inFile.to;
     doc.steps = steps;
     return JSON.stringify(doc);
   }
@@ -5283,6 +5316,7 @@ const PixelEditor = (() => {
     }
     commitFloating();
     stepFrames = stepsFromFile(doc.steps);   // saved before steps were kept: none (Playback starts from here)
+    setTrimFromFile(doc.playback);
     playbackFromFile(doc.playback);
     layers = loaded;
     active = clamp(Number(doc.active) || 0, 0, layers.length - 1);
@@ -5315,6 +5349,7 @@ const PixelEditor = (() => {
     active = 0;
     selection = null;
     floating = null;
+    showTrim();
   }
 
   // the board has another number of panels than the drawing: same width, other height
@@ -5323,10 +5358,19 @@ const PixelEditor = (() => {
     const oldW = W, oldH = H;
     if (playback) stopPlayback();
     // the steps of the undo stack go, Playback keeps their pictures (cut or extended too)
-    const steps = playbackFrames();
+    const steps = playbackFrames(), trim = trimOf();
     steps.pop();   // the drawing as it is now: comes from the layers
     W = width; H = height;
-    stepFrames = steps.map(f => fitFrame(f, oldW, oldH)).slice(-MAX_STEPS);
+    // cut off panels can make pictures equal: they go here, and from / to move along
+    const fitted = [], kept = [];
+    steps.forEach((f, i) => {
+      const frame = fitFrame(f, oldW, oldH), prev = fitted[fitted.length - 1];
+      if (prev && !stepDiff(prev, frame).rect) { markEnd(prev, frame); return; }
+      fitted.push(frame);
+      kept.push(i);
+    });
+    stepFrames = fitted.slice(-MAX_STEPS);
+    stepFrames.trim = trimInFile(trim, kept.concat(steps.length).slice(-MAX_STEPS - 1));
     for (const layer of layers) layer.data = fitDataFrom(layer.data, oldW, oldH);
     undoStack.length = redoStack.length = 0;
     selection = null;
@@ -5348,7 +5392,7 @@ const PixelEditor = (() => {
   function autosave() {
     try {
       localStorage.setItem(STORAGE_KEY, drawingToText());
-      localStorage.setItem(STORAGE_KEY + 'File', JSON.stringify({ fileName, fileOnBoard, savedText }));
+      localStorage.setItem(STORAGE_KEY + 'File', JSON.stringify({ fileName, fileOnBoard, savedText, dirty: isDirty() }));
       if (browserCopyFailed) { browserCopyFailed = false; $('pxStatus').classList.remove('px-warning'); status('This browser keeps the drawing again.'); }
     } catch (e) {
       // full or private window: the drawing is only in the page (said once, not on every stroke)
@@ -5370,6 +5414,7 @@ const PixelEditor = (() => {
       fileName = file.fileName || null;
       fileOnBoard = !!file.fileOnBoard && !!fileName;
       savedText = typeof file.savedText === 'string' ? file.savedText : '';
+      if (file.dirty === false) savedText = contentText();   // from / to count the steps this browser had room for
       return true;
     } catch (e) { return false; }
   }
@@ -6055,6 +6100,9 @@ const PixelEditor = (() => {
   const MAX_SUBS = 120;       // ... and per stroke this many (more: every second one goes, the gap doubles)
   const STEP_PAUSE = 250;     // ms before the first picture of the next step
   const END_PAUSE = 400;      // ms a step without pictures during it is shown
+  // Playback "as drawn", so every step can be seen (at Speed 4; same numbers in pixel_playback.ino):
+  const MIN_STROKE = 800;     // a stroke drawn faster than this is stretched to it
+  const MIN_HOLD = 600;       // a finished step stays at least this long
 
   // what the picture after the step snap has
   function infoAfter(snap) {
@@ -6142,7 +6190,51 @@ const PixelEditor = (() => {
       if (prev && !stepDiff(prev, frame).rect) { markEnd(prev, frame); continue; }
       list.push(frame);
     }
-    stepFrames = list.slice(-MAX_STEPS);
+    const gone = Math.max(0, list.length - MAX_STEPS), trim = trimOf();
+    stepFrames = list.slice(gone);
+    // the oldest pictures went: from / to count from the new first one
+    stepFrames.trim = trim.to && trim.to <= gone ? { from: 0, to: 0 }
+      : { from: Math.max(0, trim.from - gone), to: trim.to && trim.to - gone };
+  }
+
+  /* ---- the part that plays ----
+     stepFrames.trim = { from, to }: picture numbers in playbackFrames(), to 0 = up to the last
+     one. It hangs on the list, so Undo of New / Open brings it back with the steps. Nothing is
+     cut away. The board reads the same two values from the file (pixel_playback.ino). */
+  function trimOf() { return stepFrames.trim || { from: 0, to: 0 }; }
+
+  // the first and last picture that play, of pictures 0 ... last (same rule on the board)
+  function trimBounds(last) {
+    const t = trimOf(), lo = t.from < last ? t.from : 0;
+    return { lo, hi: t.to > lo && t.to < last ? t.to : last };
+  }
+
+  // kept: which pictures of the page are in the file, in order. from moves on to the next one
+  // that is there, to back to the one before; nothing left between them: the whole recording
+  function trimInFile(trim, kept) {
+    const last = kept.length - 1;
+    let from = kept.findIndex(k => k >= trim.from), to = last;
+    if (from < 0) from = 0;
+    if (trim.to) while (to >= 0 && kept[to] > trim.to) to--;
+    return to <= from ? { from: 0, to: 0 } : { from, to: to === last ? 0 : to };
+  }
+
+  // drawings saved before there was from / to: everything plays
+  function setTrimFromFile(pb) {
+    const num = v => (Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), 0, MAX_STEPS * 2) : 0);
+    const from = num(pb && pb.from), to = num(pb && pb.to);
+    const gone = stepFrames.gone || 0;
+    stepFrames.trim = to && to <= Math.max(from, gone) ? { from: 0, to: 0 } : { from: Math.max(0, from - gone), to: to && to - gone };
+  }
+
+  // from / to: picture numbers, last: the number of the last picture
+  function setTrim(from, to, last) {
+    from = clamp(from, 0, last - 1);
+    to = clamp(to, 1, last);
+    if (to <= from) return;
+    stepFrames.trim = { from, to: to === last ? 0 : to };
+    showTrim();
+    queueAutosave();
   }
 
   // a picture of another size keeps its info
@@ -6227,7 +6319,7 @@ const PixelEditor = (() => {
       if (t === undefined) { t = packRGB(frame, W, 0, 0, W, H); fullCache.set(frame, t); }
       return t;
     };
-    const diffs = [], actions = [], actIndex = new Map();
+    const diffs = [], actions = [], actIndex = new Map(), kept = [frames.length - 1];
     let used = 0, later = frames.length - 1, first = later;
     for (let k = later - 1; k >= 0; k--) {
       const info = frameInfo.get(frames[later]), before = frameInfo.get(frames[k]);
@@ -6250,11 +6342,12 @@ const PixelEditor = (() => {
       if (used + size + full(frames[k]).length > budget) break;
       used += size;
       diffs.unshift(entry);
+      kept.unshift(k);
       first = k;
       later = k;
     }
     if (!diffs.length) return null;
-    return { width: W, height: H, base: full(frames[first]), actions, diffs };
+    return { width: W, height: H, base: full(frames[first]), actions, diffs, kept };   // kept: for from / to (trimInFile), not saved
   }
 
   // a step of a file: only what makes sense is kept (a broken one is left out)
@@ -6284,7 +6377,7 @@ const PixelEditor = (() => {
     let frame = new Uint8ClampedArray(width * height * 3);
     if (!unpackRGBInto(String(steps.base || ''), frame, width, 0, 0, width, height)) return [];
     const frames = [frame];
-    for (const d of steps.diffs.slice(-MAX_STEPS)) {
+    for (const d of steps.diffs.slice(0, 5000)) {
       if (!Array.isArray(d) || d.length < 5) break;
       const [x, y, w, h] = d.slice(0, 4).map(v => Math.round(Number(v)));
       if (!(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= width && y + h <= height)) break;
@@ -6301,7 +6394,9 @@ const PixelEditor = (() => {
       }
       frames.push(frame);
     }
-    return frames.map(f => fitFrame(f, width, height)).slice(-MAX_STEPS);
+    const kept = frames.slice(-MAX_STEPS).map(f => fitFrame(f, width, height));
+    kept.gone = frames.length - kept.length;   // for from / to
+    return kept;
   }
 
   function startPlayback() {
@@ -6371,10 +6466,10 @@ const PixelEditor = (() => {
   // the next step in the direction; false at the end (no loop). Back and forth
   // without loop: to the end, turn round once, back to the start, stop.
   function advance() {
-    const p = playback, last = p.frames.length - 1;
+    const p = playback, { lo, hi } = trimBounds(p.frames.length - 1);
     if (opts.playDirection === 'pingpong') {
       let next = p.pos + p.dir;
-      if (next < 0 || next > last) {
+      if (next < lo || next > hi) {
         if (!opts.playLoop && p.turned) return false;
         p.dir = -p.dir;
         p.turned = true;
@@ -6385,9 +6480,9 @@ const PixelEditor = (() => {
     }
     const step = opts.playDirection === 'backward' ? -1 : 1;
     let next = p.pos + step;
-    if (next < 0 || next > last) {
+    if (next < lo || next > hi) {
       if (!opts.playLoop) return false;
-      next = step > 0 ? 0 : last;
+      next = step > 0 ? lo : hi;
     }
     goToStep(next);
     return true;
@@ -6398,13 +6493,40 @@ const PixelEditor = (() => {
   function stepDelay() {
     const p = playback, fixed = 1000 / opts.playSpeed;
     // 1 s hold at the first and last picture when it loops or turns round (not reversing at once)
-    const last = p.frames.length - 1;
-    const hold = (opts.playLoop || opts.playDirection === 'pingpong') && (p.pos === 0 || p.pos === last) ? 1000 : 0;
+    const { lo, hi } = trimBounds(p.frames.length - 1);
+    const hold = (opts.playLoop || opts.playDirection === 'pingpong') && (p.pos === lo || p.pos === hi) ? 1000 : 0;
     if (!opts.playRealtime) return fixed + hold;
     const dir = opts.playDirection === 'backward' ? -1 : opts.playDirection === 'pingpong' ? p.dir : 1;
-    const info = frameInfo.get(p.frames[dir > 0 ? p.pos + 1 : p.pos]);
-    if (!info || info.dt === undefined) return fixed + hold;
-    return clamp(info.dt, 40, 600) * 4 / opts.playSpeed + hold;   // min 40 ms: the first pictures of a stroke are close together
+    const next = dir > 0 ? p.pos + 1 : p.pos;   // the picture whose timing counts
+    if (next <= lo || next > hi) return fixed + hold;
+    let ms = drawnMs(p.frames[next]) + strokeStretch(p.frames, next, lo, hi);
+    if (p.pos === lo || endsStep(p.frames[p.pos])) ms = Math.max(ms, MIN_HOLD);
+    return ms * 4 / opts.playSpeed + hold;
+  }
+
+  // pictures without timing: a step each, 1000 / 4 ms
+  function endsStep(frame) {
+    const info = frameInfo.get(frame);
+    return !info || info.dt === undefined || !!info.end;
+  }
+
+  function drawnMs(frame) {
+    const info = frameInfo.get(frame);
+    // min 40 ms: the first pictures of a stroke are close together; long pauses are cut
+    return !info || info.dt === undefined ? 250 : clamp(info.dt, 40, 600);
+  }
+
+  // ms added before picture k when the stroke it belongs to is shorter than MIN_STROKE
+  // (counted from its first picture to its last, spread evenly)
+  // lo, hi: the part that plays; its first picture counts as a finished step, as on the board
+  function strokeStretch(frames, k, lo, hi) {
+    let first = k, end = k;
+    while (first - 1 > lo && !endsStep(frames[first - 1])) first--;
+    while (end < hi && !endsStep(frames[end])) end++;
+    if (k === first || end === first) return 0;
+    let sum = 0;
+    for (let i = first + 1; i <= end; i++) sum += drawnMs(frames[i]);
+    return Math.max(0, MIN_STROKE - sum) / (end - first);
   }
 
   function tickPlayback() {
@@ -6420,14 +6542,14 @@ const PixelEditor = (() => {
 
   function togglePlay() {
     if (!playback && !startPlayback()) return;
-    const p = playback, last = p.frames.length - 1;
+    const p = playback, { lo, hi } = trimBounds(p.frames.length - 1);
     p.playing = !p.playing;
     if (p.playing) {
       // at the end where it would stop: start from the other end
       p.turned = false;
-      if (opts.playDirection === 'backward') { if (p.pos === 0) goToStep(last); }
-      else if (opts.playDirection === 'pingpong') { p.dir = p.pos === last ? -1 : 1; p.turned = p.pos === last && opts.playLoop; if (p.pos === last && !opts.playLoop) { p.dir = 1; goToStep(0); } }
-      else if (p.pos === last) goToStep(0);
+      if (opts.playDirection === 'backward') { if (p.pos <= lo || p.pos > hi) goToStep(hi); }
+      else if (opts.playDirection === 'pingpong') { if (p.pos < lo || p.pos > hi) goToStep(lo); p.dir = p.pos === hi ? -1 : 1; p.turned = p.pos === hi && opts.playLoop; if (p.pos === hi && !opts.playLoop) { p.dir = 1; goToStep(lo); } }
+      else if (p.pos < lo || p.pos >= hi) goToStep(lo);
       p.lastStep = performance.now();
     }
     showPlayback();
@@ -6441,8 +6563,63 @@ const PixelEditor = (() => {
     showPlayback();
   }
 
+  // |< and >|: the ends of the part that plays
+  function stepToEnd(atEnd) {
+    if (!playback && !startPlayback()) return;
+    const { lo, hi } = trimBounds(playback.frames.length - 1);
+    stepBy((atEnd ? hi : lo) - playback.pos);
+  }
+
+  // the two handles under the Step slider, and what they leave out dimmed on both
+  function showTrim() {
+    const t = trimOf(), last = playback ? playback.frames.length - 1 : 0;
+    $('pxTrim').hidden = !playback;
+    $('pxTrimStart').disabled = !playback || playback.pos >= last;
+    $('pxTrimEnd').disabled = !playback || playback.pos <= 0;
+    $('pxTrimAll').disabled = !t.from && !t.to;
+    $('pxTrimText').textContent = t.from || t.to ? tr('Plays step {0} to {1}', t.from + 1, t.to ? t.to + 1 : tr('the last')) : '';
+    const { lo, hi } = playback ? trimBounds(last) : { lo: 0, hi: 0 };
+    $('pxPlayback').style.setProperty('--trim-from', (last ? lo / last * 100 : 0) + '%');
+    $('pxPlayback').style.setProperty('--trim-to', (last ? hi / last * 100 : 100) + '%');
+    for (const [id, value] of [['pxTrimFrom', lo], ['pxTrimTo', hi]]) {
+      const h = $(id);
+      h.setAttribute('aria-valuemin', 1);
+      h.setAttribute('aria-valuemax', last + 1);
+      h.setAttribute('aria-valuenow', value + 1);
+    }
+  }
+
+  // a handle goes to picture n, and that picture is shown
+  function moveTrim(isEnd, n) {
+    const last = playback.frames.length - 1, { lo, hi } = trimBounds(last);
+    n = isEnd ? clamp(n, lo + 1, last) : clamp(n, 0, hi - 1);
+    playback.playing = false;
+    setTrim(isEnd ? lo : n, isEnd ? n : hi, last);
+    goToStep(n);
+    showPlayback();
+  }
+
+  function initTrimHandle(id, isEnd) {
+    const handle = $(id);
+    handle.addEventListener('pointerdown', e => { if (playback && e.button === 0) { handle.setPointerCapture(e.pointerId); handle.focus(); e.preventDefault(); } });
+    handle.addEventListener('pointermove', e => {
+      if (!playback || !handle.hasPointerCapture(e.pointerId)) return;
+      const box = $('pxTrim').getBoundingClientRect();
+      moveTrim(isEnd, Math.round((e.clientX - box.left) / box.width * (playback.frames.length - 1)));
+    });
+    handle.addEventListener('keydown', e => {
+      const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+      if (!delta || !playback) return;
+      e.preventDefault();
+      e.stopPropagation();   // else the key ends the playback
+      const { lo, hi } = trimBounds(playback.frames.length - 1);
+      moveTrim(isEnd, (isEnd ? hi : lo) + delta);
+    });
+  }
+
   function showPlaybackPosition() {
     const pos = $('pxPlayPos');
+    showTrim();
     if (!playback) { pos.max = 0; pos.value = 0; $('pxPlayPosValue').textContent = '-'; showPlaybackInfo(); return; }
     pos.max = playback.frames.length - 1;
     pos.value = playback.pos;
@@ -6529,8 +6706,20 @@ const PixelEditor = (() => {
     $('pxPlayStop').addEventListener('click', stopPlayback);
     $('pxPlayPrev').addEventListener('click', () => stepBy(-1));
     $('pxPlayNext').addEventListener('click', () => stepBy(1));
-    $('pxPlayFirst').addEventListener('click', () => stepBy(-1e9));
-    $('pxPlayLast').addEventListener('click', () => stepBy(1e9));
+    $('pxPlayFirst').addEventListener('click', () => stepToEnd(false));
+    $('pxPlayLast').addEventListener('click', () => stepToEnd(true));
+    // an end on the wrong side of the new one goes back to the end of the recording
+    $('pxTrimStart').addEventListener('click', () => {
+      const last = playback.frames.length - 1, { hi } = trimBounds(last);
+      setTrim(playback.pos, hi > playback.pos ? hi : last, last);
+    });
+    $('pxTrimEnd').addEventListener('click', () => {
+      const last = playback.frames.length - 1, { lo } = trimBounds(last);
+      setTrim(lo < playback.pos ? lo : 0, playback.pos, last);
+    });
+    $('pxTrimAll').addEventListener('click', () => { stepFrames.trim = { from: 0, to: 0 }; showTrim(); queueAutosave(); });
+    initTrimHandle('pxTrimFrom', false);
+    initTrimHandle('pxTrimTo', true);
     $('pxPlayPos').addEventListener('input', e => {
       if (!playback && !startPlayback()) { e.target.value = 0; return; }
       playback.playing = false;

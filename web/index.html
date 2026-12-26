@@ -159,7 +159,16 @@ browser by itself; Save keeps it on the board for every browser.</pre>
     </div>
     <div class='slider-container'><span class='slider-label'>Step</span>
       <input type='range' id='pxPlayPos' min='0' max='0' value='0'>
-      <span class='slider-value' id='pxPlayPosValue'>-</span></div>
+      <span class='slider-value' id='pxPlayPosValue'>-</span><span class='px-trim-dim'></span></div>
+    <div class='px-trim' id='pxTrim' hidden><span class='px-trim-dim'></span>
+      <button type='button' class='px-trim-handle' id='pxTrimFrom' role='slider' aria-label='Start of the playback' title='Drag: where the playback starts'></button>
+      <button type='button' class='px-trim-handle' id='pxTrimTo' role='slider' aria-label='End of the playback' title='Drag: where the playback ends'></button></div>
+    <div class='px-trim-buttons'>
+      <button type='button' class='btn-io btn-sm' id='pxTrimStart' title='The playback starts at the step shown now. Nothing is cut away.'>Start here</button>
+      <button type='button' class='btn-io btn-sm' id='pxTrimEnd' title='The playback ends at the step shown now. Nothing is cut away.'>End here</button>
+      <button type='button' class='btn-io btn-sm' id='pxTrimAll' title='Play everything again, from the first to the last step'>Whole recording</button>
+      <span id='pxTrimText'></span>
+    </div>
     <div class='slider-container'><span class='slider-label' title='How many steps a second'>Speed</span>
       <input type='range' id='pxPlaySpeed' min='1' max='30' value='4'>
       <span class='slider-value' id='pxPlaySpeedValue'></span></div>
