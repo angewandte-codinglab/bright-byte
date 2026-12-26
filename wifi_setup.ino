@@ -1,7 +1,7 @@
 /* ----------------------------------------------------------------------
    WiFi + name on the network
 
-   Tries the network from Settings, then those from secrets.h, one after the other. Once connected the
+   Tries the networks saved on the board (page or USB, newest first), then those from secrets.h, one after the other. Once connected the
    device answers to http://<name>.local (matrix + board id, e.g. matrix3479.local)
 
    Hotspot (can be switched off in the settings): if no known network can be reached (at boot for BOOT_WIFI_WAIT_MS, or when the
@@ -48,15 +48,46 @@ const unsigned long CONNECT_TIMEOUT_MS = 15000;   // one attempt to join a known
 const char* secretsNetworks[][2] = { WIFI_NETWORKS_LIST };
 const int secretsNetworkCount = sizeof(secretsNetworks) / sizeof(secretsNetworks[0]);
 
-// The known networks: the one entered in Settings first (if any), then those of secrets.h.
-static int knownNetworkCount() { return secretsNetworkCount + (deviceSettings.wifiSsid[0] ? 1 : 0); }
+// The known networks: those saved on the board first (newest first), then those of secrets.h.
+static int knownNetworkCount() { return deviceSettings.wifiCount + secretsNetworkCount; }
 static const char* knownName(int i) {
-  if (deviceSettings.wifiSsid[0]) return i == 0 ? deviceSettings.wifiSsid : secretsNetworks[i - 1][0];
-  return secretsNetworks[i][0];
+  return i < deviceSettings.wifiCount ? deviceSettings.wifi[i].ssid : secretsNetworks[i - deviceSettings.wifiCount][0];
 }
 static const char* knownPassword(int i) {
-  if (deviceSettings.wifiSsid[0]) return i == 0 ? deviceSettings.wifiPassword : secretsNetworks[i - 1][1];
-  return secretsNetworks[i][1];
+  return i < deviceSettings.wifiCount ? deviceSettings.wifi[i].password : secretsNetworks[i - deviceSettings.wifiCount][1];
+}
+
+bool isKnownWifi(const char* ssid) {
+  for (int i = 0; i < knownNetworkCount(); i++) {
+    if (strcmp(knownName(i), ssid) == 0) return true;
+  }
+  return false;
+}
+
+bool isPrivateWifi(const String& ssid) {
+  for (int i = 0; i < deviceSettings.wifiCount; i++) {
+    if (ssid == deviceSettings.wifi[i].ssid) return false;   // added on the page or over USB
+  }
+  for (int i = 0; i < secretsNetworkCount; i++) {
+    if (ssid == secretsNetworks[i][0]) return true;
+  }
+  return false;
+}
+
+// Names only, never a password: the saved ones, and with withPrivate (USB) those
+// of secrets.h that are not among them.
+void knownWifiToJson(JsonArray out, bool withPrivate) {
+  int count = withPrivate ? knownNetworkCount() : deviceSettings.wifiCount;
+  for (int i = 0; i < count; i++) {
+    const char* ssid = knownName(i);
+    bool listed = !ssid[0];
+    for (JsonObject network : out) listed = listed || strcmp(network["ssid"], ssid) == 0;
+    if (listed) continue;
+    JsonObject network = out.add<JsonObject>();
+    network["ssid"] = ssid;
+    network["saved"] = i < deviceSettings.wifiCount;
+    network["show"] = wifiShownAtStart(ssid);
+  }
 }
 
 static DNSServer hotspotDns;   // answers <name>.local for phones without mDNS (Android)
@@ -79,14 +110,33 @@ static void startMdns() {
   }
 }
 
-// First known network (in secrets.h order) that the last scan found, or -1.
-static int knownNetworkInScan(int foundCount) {
-  for (int i = 0; i < knownNetworkCount(); i++) {
+// The first known network the last scan found, looking from number `first` on
+// (and around), or -1. So a network that could not be joined (wrong password)
+// does not keep the ones after it from being tried.
+static int knownNetworkInScan(int foundCount, int first) {
+  int knownCount = knownNetworkCount();
+  for (int k = 0; k < knownCount; k++) {
+    int i = (first + k) % knownCount;
     for (int j = 0; j < foundCount; j++) {
       if (WiFi.SSID(j) == knownName(i)) return i;
     }
   }
   return -1;
+}
+
+// What the start screen says once the board knows where it is: the IP and the
+// name of the network, unless that one is set not to be shown.
+void bootStatusLines(String& line1, String& line2) {
+  if (WiFi.status() != WL_CONNECTED) {
+    line1 = "hotspot " + hotspotName();
+    line2 = WiFi.softAPIP().toString();
+  } else if (wifiShownAtStart(WiFi.SSID().c_str())) {
+    line1 = WiFi.localIP().toString();
+    line2 = WiFi.SSID();
+  } else {
+    line1 = "wifi";
+    line2 = "connected";
+  }
 }
 
 // Boot screen while the board looks for a network: "looking for" over
@@ -118,7 +168,7 @@ static void waitShowingSearch(unsigned long ms) {
   for (unsigned long startedAt = millis(); millis() - startedAt < ms; ) { showWifiSearch(); delay(50); }
 }
 
-// One scan, then every known network in range is tried (secrets.h order).
+// One scan, then every known network in range is tried, in the order of the list.
 static bool scanAndConnect() {
   WiFi.scanNetworks(true);   // in the background, so the dots on the panels keep moving
   int foundCount;
@@ -183,7 +233,9 @@ void setupWifi() {
 
   if (connected) {
     Serial.printf("[OK] WiFi connected to '%s', IP %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
-    showBootMessage(WiFi.localIP().toString().c_str(), WiFi.SSID().c_str());   // the IP, the WiFi name under it
+    String line1, line2;
+    bootStatusLines(line1, line2);   // the IP and the WiFi name under it, unless that one is set not to be shown
+    showBootMessage(line1.c_str(), line2.c_str());
     startMdns();
   } else if (deviceSettings.hotspotEnabled) {
     startHotspot();
@@ -206,6 +258,7 @@ void maintainWifi() {
   static bool scanning = false;
   static bool joining = false;
   static unsigned long joinStartedAt = 0;
+  static int nextToTry = 0;   // so one that fails does not hide the ones after it
 
   unsigned long now = millis();
   bool connected = isConnected();
@@ -255,9 +308,10 @@ void maintainWifi() {
     int foundCount = WiFi.scanComplete();
     if (foundCount == WIFI_SCAN_RUNNING) return;
     scanning = false;
-    int i = knownNetworkInScan(foundCount);
+    int i = knownNetworkInScan(foundCount, nextToTry);
     WiFi.scanDelete();
     if (i >= 0) {
+      nextToTry = i + 1;
       Serial.printf("[WiFi] '%s' is back, trying it ...\n", knownName(i));
       WiFi.begin(knownName(i), knownPassword(i));
       joining = true;

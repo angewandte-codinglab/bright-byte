@@ -1,5 +1,5 @@
 /* ----------------------------------------------------------------------
-   Device settings: name on the network, own WiFi network on/off, user + password
+   Device settings: name on the network, own WiFi network on/off, user + password, saved WiFi networks
 
    Kept in /device.json. A missing file or key gives the defaults of
    DeviceSettings (name "matrix", own network on, no password), so devices
@@ -63,8 +63,14 @@ void saveDeviceSettings() {
   doc["hotspotEnabled"] = deviceSettings.hotspotEnabled;
   doc["user"] = deviceSettings.user;
   doc["password"] = deviceSettings.password;
-  doc["wifiSsid"] = deviceSettings.wifiSsid;
-  doc["wifiPassword"] = deviceSettings.wifiPassword;
+  JsonArray wifi = doc["wifi"].to<JsonArray>();
+  for (int i = 0; i < deviceSettings.wifiCount; i++) {
+    JsonObject network = wifi.add<JsonObject>();
+    network["ssid"] = deviceSettings.wifi[i].ssid;
+    network["password"] = deviceSettings.wifi[i].password;
+  }
+  JsonArray hidden = doc["hideAtStart"].to<JsonArray>();
+  for (int i = 0; i < deviceSettings.hiddenWifiCount; i++) hidden.add((const char*)deviceSettings.hiddenWifi[i]);
   doc["uiBrightness"] = deviceSettings.uiBrightness;
   doc["uiContrast"] = deviceSettings.uiContrast;
   doc["uiSaturation"] = deviceSettings.uiSaturation;
@@ -72,6 +78,98 @@ void saveDeviceSettings() {
   doc["bootColor"] = deviceSettings.bootColor;
   doc["webLogin"] = deviceSettings.webLogin;
   writeJsonFile(DEVICE_FILE, doc);
+}
+
+static void appendSavedWifi(const char* ssid, const char* password) {
+  if (!ssid[0] || deviceSettings.wifiCount >= SAVED_WIFI_MAX) return;
+  SavedWifi& network = deviceSettings.wifi[deviceSettings.wifiCount++];
+  strlcpy(network.ssid, ssid, sizeof(network.ssid));
+  strlcpy(network.password, password, sizeof(network.password));
+}
+
+// Files from before the list have one network in "wifiSsid" / "wifiPassword".
+static void loadSavedWifi(JsonObjectConst doc) {
+  if (!doc["wifi"].is<JsonArrayConst>()) {
+    appendSavedWifi(doc["wifiSsid"] | "", doc["wifiPassword"] | "");
+    return;
+  }
+  for (JsonObjectConst network : doc["wifi"].as<JsonArrayConst>()) appendSavedWifi(network["ssid"] | "", network["password"] | "");
+}
+
+static int savedWifiIndex(const char* ssid) {
+  for (int i = 0; i < deviceSettings.wifiCount; i++) {
+    if (strcmp(deviceSettings.wifi[i].ssid, ssid) == 0) return i;
+  }
+  return -1;
+}
+
+static void removeSavedWifi(int index) {
+  for (int i = index; i + 1 < deviceSettings.wifiCount; i++) deviceSettings.wifi[i] = deviceSettings.wifi[i + 1];
+  deviceSettings.wifi[--deviceSettings.wifiCount] = SavedWifi{};
+}
+
+static int hiddenWifiIndex(const char* ssid) {
+  for (int i = 0; i < deviceSettings.hiddenWifiCount; i++) {
+    if (strcmp(deviceSettings.hiddenWifi[i], ssid) == 0) return i;
+  }
+  return -1;
+}
+
+bool wifiShownAtStart(const char* ssid) { return hiddenWifiIndex(ssid) < 0; }
+
+bool setWifiShownAtStart(const char* ssid, bool show) {
+  int index = hiddenWifiIndex(ssid);
+  if (show && index >= 0) {
+    int last = --deviceSettings.hiddenWifiCount;
+    if (index != last) strlcpy(deviceSettings.hiddenWifi[index], deviceSettings.hiddenWifi[last], 33);
+  } else if (!show && index < 0) {
+    if (deviceSettings.hiddenWifiCount >= HIDDEN_WIFI_MAX) return false;
+    strlcpy(deviceSettings.hiddenWifi[deviceSettings.hiddenWifiCount++], ssid, 33);
+  } else {
+    return true;   // as it was
+  }
+  saveDeviceSettings();
+  return true;
+}
+
+// Adds a network at the front of the list; one with the same name is updated.
+// A new name never takes the old password along: whoever can edit the list
+// could else send it to a network of their own.
+bool addSavedWifi(const char* ssid, const char* password, String& error, const char* oldSsid) {
+  size_t length = strlen(ssid);
+  if (length == 0 || length > 32) { error = "WiFi name: 1 to 32 characters"; return false; }
+  if (password && password[0] && (strlen(password) < 8 || strlen(password) > 63)) { error = "WiFi password: 8 to 63 characters"; return false; }
+  bool rename = oldSsid && oldSsid[0] && strcmp(oldSsid, ssid) != 0;
+  if (rename && !password) { error = "A new name needs the password again"; return false; }
+  int index = savedWifiIndex(rename ? oldSsid : ssid);
+  if (rename && index < 0) { error = "not in the list"; return false; }
+  if (rename && savedWifiIndex(ssid) >= 0) {   // the new name is in the list already: one of the two goes
+    removeSavedWifi(savedWifiIndex(ssid));
+    index = savedWifiIndex(oldSsid);
+  }
+  if (index < 0 && deviceSettings.wifiCount >= SAVED_WIFI_MAX) { error = "The list is full, forget a network first"; return false; }
+  SavedWifi network = {};
+  if (index >= 0) { network = deviceSettings.wifi[index]; removeSavedWifi(index); }
+  strlcpy(network.ssid, ssid, sizeof(network.ssid));
+  if (password) strlcpy(network.password, password, sizeof(network.password));
+  for (int i = deviceSettings.wifiCount; i > 0; i--) deviceSettings.wifi[i] = deviceSettings.wifi[i - 1];
+  deviceSettings.wifi[0] = network;
+  deviceSettings.wifiCount++;
+  saveDeviceSettings();
+  if (rename && !wifiShownAtStart(oldSsid)) {   // the choice goes with the new name
+    if (!isKnownWifi(oldSsid)) setWifiShownAtStart(oldSsid, true);
+    setWifiShownAtStart(ssid, false);
+  }
+  return true;
+}
+
+bool forgetSavedWifi(const char* ssid) {
+  int index = savedWifiIndex(ssid);
+  if (index < 0) return false;
+  removeSavedWifi(index);
+  saveDeviceSettings();
+  if (!isKnownWifi(ssid)) setWifiShownAtStart(ssid, true);   // gone for good: nothing to remember
+  return true;
 }
 
 void loadDeviceSettings() {
@@ -83,8 +181,11 @@ void loadDeviceSettings() {
     readNumber(doc.as<JsonObjectConst>(), "hotspotEnabled", deviceSettings.hotspotEnabled, 0, 1);
     strlcpy(deviceSettings.user, doc["user"] | "", sizeof(deviceSettings.user));
     strlcpy(deviceSettings.password, doc["password"] | "", sizeof(deviceSettings.password));
-    strlcpy(deviceSettings.wifiSsid, doc["wifiSsid"] | "", sizeof(deviceSettings.wifiSsid));   // old files: none
-    strlcpy(deviceSettings.wifiPassword, doc["wifiPassword"] | "", sizeof(deviceSettings.wifiPassword));
+    loadSavedWifi(doc.as<JsonObjectConst>());
+    for (const char* ssid : doc["hideAtStart"].as<JsonArrayConst>()) {
+      if (ssid && ssid[0] && deviceSettings.hiddenWifiCount < HIDDEN_WIFI_MAX)
+        strlcpy(deviceSettings.hiddenWifi[deviceSettings.hiddenWifiCount++], ssid, 33);
+    }
     readNumber(doc.as<JsonObjectConst>(), "uiBrightness", deviceSettings.uiBrightness, 50, 150);
     readNumber(doc.as<JsonObjectConst>(), "uiContrast", deviceSettings.uiContrast, 50, 150);
     readNumber(doc.as<JsonObjectConst>(), "uiSaturation", deviceSettings.uiSaturation, 0, 200);

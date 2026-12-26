@@ -22,7 +22,8 @@
      POST /schedule           change the on/off schedule (only the keys you send),
                               GET /state has it under "schedule"
      GET  /device             name, hotspot on/off, user (never the password)
-     POST /device/save        {"name","hotspotEnabled","webLogin","bootFont","bootColor","user","password","wifiSsid","wifiPassword"}; restarts only
+     POST /wifi/add           {"ssid","password"?,"old"?}; /wifi/forget {"ssid"}; /wifi/show {"ssid","show"}
+     POST /device/save        {"name","hotspotEnabled","webLogin","bootFont","bootColor","user","password"}; restarts only
                               when name, own network or login changed (reply "restarting")
                               (bootColor: white, blue, forest, gold or mixed; tools/flash.py sets it with the new id)
      POST /device/bootpreview {"bootFont"}: the boot screen with that font on the panels for 3 s, not saved
@@ -133,8 +134,11 @@ static void handleDevice() {
   doc["hotspotEnabled"] = deviceSettings.hotspotEnabled;
   doc["user"] = deviceSettings.user;
   doc["hasPassword"] = deviceHasPassword();
-  doc["wifiSsid"] = deviceSettings.wifiSsid;
-  doc["hasWifiPassword"] = deviceSettings.wifiPassword[0] != 0;
+  knownWifiToJson(doc["wifi"].to<JsonArray>(), false);
+  bool connected = WiFi.status() == WL_CONNECTED;
+  bool isPrivate = connected && isPrivateWifi(WiFi.SSID());
+  doc["wifiConnected"] = connected && !isPrivate ? WiFi.SSID() : String();
+  doc["wifiPrivate"] = isPrivate;
   doc["uiBrightness"] = deviceSettings.uiBrightness;
   doc["uiContrast"] = deviceSettings.uiContrast;
   doc["uiSaturation"] = deviceSettings.uiSaturation;
@@ -163,8 +167,9 @@ static void handleBootPreview() {
   if (!readBody(doc)) return;
   const char* font = doc["bootFont"] | "default";
   if (pixelFontIndex(font) < 0) { sendError("bootFont: unknown font"); return; }
-  if (WiFi.status() == WL_CONNECTED) showBootPreview(font, WiFi.localIP().toString().c_str(), WiFi.SSID().c_str());
-  else showBootPreview(font, "hotspot", WiFi.softAPIP().toString().c_str());
+  String line1, line2;
+  bootStatusLines(line1, line2);
+  showBootPreview(font, line1.c_str(), line2.c_str());
   sendOk();
 }
 
@@ -192,8 +197,7 @@ static void handleBootShow() {
   const char* font = doc["font"] | deviceSettings.bootFont;
   if (pixelFontIndex(font) < 0) { sendError("font: unknown font"); return; }
   String line1, line2;   // the status lines of a real boot
-  if (WiFi.status() == WL_CONNECTED) { line1 = WiFi.localIP().toString(); line2 = WiFi.SSID(); }
-  else { line1 = "hotspot " + boardId(); line2 = WiFi.softAPIP().toString(); }
+  bootStatusLines(line1, line2);
   bool ok = startBootTest(mode, font, line1.c_str(), line2.c_str(), doc["newStar"] | false,
                           doc["waitMs"] | -1L, doc["page"] | -1, doc["colorsText"] | -1);
   if (!ok) { sendError("mode: off, screen, outro, loop, colors or waiting"); return; }
@@ -235,28 +239,13 @@ static void handleDeviceSave() {
     strlcpy(next.password, password.c_str(), sizeof(next.password));
   }
   if (next.user[0] && !next.password[0]) { sendError("password missing"); return; }
-  // the WiFi to join: an empty name removes it (and its password), a missing "wifiPassword" keeps it
-  if (!doc["wifiSsid"].isNull()) {
-    String ssid = String(doc["wifiSsid"] | "");
-    if (ssid.length() > 32) { sendError("wifiSsid: at most 32 characters"); return; }
-    if (ssid != deviceSettings.wifiSsid) next.wifiPassword[0] = 0;   // another network: the old password does not belong to it
-    strlcpy(next.wifiSsid, ssid.c_str(), sizeof(next.wifiSsid));
-    if (ssid.length() == 0) next.wifiPassword[0] = 0;
-  }
-  if (!doc["wifiPassword"].isNull() && next.wifiSsid[0]) {
-    String wifiPassword = String(doc["wifiPassword"] | "");
-    if (wifiPassword.length() != 0 && (wifiPassword.length() < 8 || wifiPassword.length() > 63)) { sendError("wifiPassword: 8 to 63 characters"); return; }
-    strlcpy(next.wifiPassword, wifiPassword.c_str(), sizeof(next.wifiPassword));
-  }
   // only the name, the own network and the login apply after a restart; the boot
   // font and the boot color are just saved (they show at the next boot anyway)
   bool restart = strcmp(next.name, deviceSettings.name) != 0
               || next.hotspotEnabled != deviceSettings.hotspotEnabled
               || next.webLogin != deviceSettings.webLogin
               || strcmp(next.user, deviceSettings.user) != 0
-              || strcmp(next.password, deviceSettings.password) != 0
-              || strcmp(next.wifiSsid, deviceSettings.wifiSsid) != 0
-              || strcmp(next.wifiPassword, deviceSettings.wifiPassword) != 0;
+              || strcmp(next.password, deviceSettings.password) != 0;
   deviceSettings = next;
   makeHostname(deviceSettings.name, deviceSettings.hostname, sizeof(deviceSettings.hostname));
   saveDeviceSettings();
@@ -266,8 +255,44 @@ static void handleDeviceSave() {
   reply["restarting"] = restart;
   sendJson(reply);
   if (!restart) return;
-  if (panelSettingsUnsaved) savePanelSettings();
-  requestRestart(800);
+  saveAllAndRestart(800);
+}
+
+// A network added while the board is on a WiFi is just saved. Without one (on
+// the board's own WiFi) it restarts and joins.
+static void handleWifiAdd() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  String ssid = String(doc["ssid"] | "");
+  const char* password = doc["password"].is<const char*>() ? doc["password"].as<const char*>() : nullptr;
+  String error;
+  if (!addSavedWifi(ssid.c_str(), password, error, doc["old"] | "")) { sendError(error.c_str()); return; }
+  bool restart = WiFi.status() != WL_CONNECTED;
+  JsonDocument reply;
+  reply["ok"] = true;
+  reply["restarting"] = restart;
+  sendJson(reply);
+  if (!restart) return;
+  saveAllAndRestart(800);
+}
+
+static void handleWifiForget() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (!forgetSavedWifi(doc["ssid"] | "")) { sendError("not in the list"); return; }
+  sendOk();
+}
+
+// only saved ones: the private ones of secrets.h are set over USB
+static void handleWifiShow() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const char* ssid = doc["ssid"] | "";
+  bool saved = false;
+  for (int i = 0; i < deviceSettings.wifiCount; i++) saved = saved || strcmp(deviceSettings.wifi[i].ssid, ssid) == 0;
+  if (!saved) { sendError("not in the list"); return; }
+  if (!setWifiShownAtStart(ssid, doc["show"] | true)) { sendError("The list is full, forget a network first"); return; }
+  sendOk();
 }
 
 static void handleSet() {
@@ -359,11 +384,36 @@ static void handleDrawingDelete() {
   sendOk();
 }
 
+/* ---- restart ---- */
+
+void saveAllAndRestart(unsigned long delayMs) {
+  if (panelSettingsUnsaved) savePanelSettings();   // the reboot applies them, so keep them
+  saveScheduleSettingsNow();                       // a change from the last 2 seconds
+  writeLastContentNow();                           // and brightness, colors ... from the last 30
+  requestRestart(delayMs);
+}
+
 /* ---- setup ---- */
 
 // Every request on the board's own WiFi asks for the login (when one is set, see
 // loginRequired()); on a known WiFi nothing is asked.
+// Another web site open in the same browser must not reach the board: it names
+// its own address as Origin (and, with DNS tricks, as Host). Scripts such as
+// tools/flash.py send no Origin.
+static bool fromOwnPage() {
+  String host = server.hostHeader();
+  String origin = server.header("Origin");
+  if (origin.length() && !origin.equalsIgnoreCase("http://" + host)) return false;
+  int colon = host.indexOf(':');
+  if (colon >= 0) host.remove(colon);
+  host.toLowerCase();
+  IPAddress ip;
+  String name = deviceSettings.hostname;
+  return host.length() == 0 || ip.fromString(host) || host == name || host.startsWith(name + ".");
+}
+
 static bool allowed() {
+  if (!fromOwnPage()) { server.send(403, "text/plain", "forbidden"); return false; }
   if (!loginRequired() || server.authenticate(loginUser().c_str(), loginPassword().c_str())) return true;
   server.requestAuthentication(BASIC_AUTH, "bright-byte");
   return false;
@@ -401,6 +451,9 @@ void setupWebServer() {
   route("/state", HTTP_GET, handleState);
   route("/device", HTTP_GET, handleDevice);
   route("/device/save", HTTP_POST, handleDeviceSave);
+  route("/wifi/add", HTTP_POST, handleWifiAdd);
+  route("/wifi/forget", HTTP_POST, handleWifiForget);
+  route("/wifi/show", HTTP_POST, handleWifiShow);
   route("/device/ui", HTTP_POST, handleDeviceUi);
   route("/device/bootpreview", HTTP_POST, handleBootPreview);
   route("/boot/tune", HTTP_GET, handleBootTuneGet);
@@ -448,14 +501,13 @@ void setupWebServer() {
   });
 
   route("/reboot", HTTP_POST, []() {
-    if (panelSettingsUnsaved) savePanelSettings();   // the reboot applies them, so keep them
-    saveScheduleSettingsNow();                       // a change from the last 2 seconds
-    writeLastContentNow();                           // and the brightness from the last 5
     sendOk();
-    requestRestart(500);
+    saveAllAndRestart(500);
   });
 
   server.onNotFound([]() { if (allowed()) server.send(404, "text/plain", "not found"); });
+  static const char* wantedHeaders[] = { "Origin" };
+  server.collectHeaders(wantedHeaders, 1);
   server.begin();
   Serial.println("[OK] web server started");
 }

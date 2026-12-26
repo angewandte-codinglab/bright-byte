@@ -210,18 +210,13 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   <!-- WiFi of the board -->
   <div class='control-group' data-on='settings' data-collapse='WiFi'>
     <h2>WiFi</h2>
-    <div class='settings-form' id='moduleWifi'>
-      <div id='wifiFields'>
-    <label>WiFi network <input type='text' id='deviceWifiSsid' maxlength='32' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='name of your WiFi'></label>
-    <label>WiFi password <input type='password' id='deviceWifiPassword' maxlength='63' autocomplete='new-password'></label>
-    <p class='settings-note'>The WiFi the board joins (your home or school network). Then the page needs no login. Empty name: none. The password stays on the board and is never shown again. Without a reachable WiFi the board opens its own one.</p>
+    <div class='settings-form'>
+    <div class='wifi-box'></div>
     <label class='settings-check'>Own WiFi when no known network is found
-      <input type='checkbox' id='deviceHotspot'>
+      <input type='checkbox' id='deviceHotspot' onchange='setHotspot(this)'>
     </label>
-    <p class='settings-note'>Off: when the known WiFi is gone, the board has no network of its own and can only be reached once that WiFi is back (it keeps looking), or over USB. Keep this on in class.</p>
+    <p class='settings-note'>Keep this on. Off: without a known WiFi the board can only be reached over the USB cable (tools/usb_settings.html).</p>
     <p class='form-error device-status'></p>
-    <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
-      </div>
     </div>
   </div>
 
@@ -368,8 +363,8 @@ browser by itself; Save keeps it on the board for every browser.</pre>
     <button type='button' onclick='resetModuleLayout()' class='btn-io btn-block'>Reset module order</button>
     <p class='settings-note'>Drag a module by its heading to move it. The order is kept in this browser, one for each column count.</p>
     <hr>
-    <!-- the WiFi fields: app.js moves them here while the dialog is open -->
-    <div id='modalWifi'></div>
+    <h3>WiFi</h3>
+    <div class='wifi-box'></div>
     <p class='settings-note'><a href='/settings'>All settings of the board</a></p>
     <p class='settings-note'><a href='/licenses' target='_blank' rel='noopener'>Licenses</a>: bright-byte (AGPL-3.0) and the libraries and fonts in it. <a href='https://github.com/angewandte-codinglab/bright-byte' target='_blank' rel='noopener'>Source code</a></p>
   </div>
@@ -1231,6 +1226,15 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 html:not([data-page='settings']) [data-on='settings'], html[data-page='settings'] [data-on='main'] { display: none !important; }
 .settings-back { text-align: center; margin: 12px 0; }
 .settings-back a { margin-left: 12px; color: var(--accent); }
+
+/* saved WiFi networks (renderWifi in app.js) */
+.wifi-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: calc(6px * var(--space)) 0; }
+.wifi-row span { overflow-wrap: anywhere; text-transform: none; }
+.wifi-row span { flex: 1; }
+.wifi-edit { flex-wrap: wrap; justify-content: flex-start; }
+.settings-form .wifi-edit input { flex: 1 1 100%; width: 100%; }
+.wifi-row { flex-wrap: wrap; }
+.settings-form .wifi-row .wifi-show { flex: 1 1 100%; margin: 0; color: var(--text-muted); }
 
 /* The "brightbyte" header, as on the browser flasher. Font: Doto, Latin subset,
    SIL OFL 1.1 (flasher/fonts/OFL-Doto.txt), in the page so that the board
@@ -2146,7 +2150,7 @@ function resetThemeLook() {
 systemIsLight.addEventListener('change', () => { applyTheme(); applyThemeLook(); });
 applyTheme();
 
-let deviceInfo = { name: 'matrix', hostname: 'matrix', hotspotEnabled: 1, user: '', hasPassword: false, wifiSsid: '', hasWifiPassword: false };
+let deviceInfo = { name: 'matrix', hostname: 'matrix', hotspotEnabled: 1, user: '', hasPassword: false, wifi: [], wifiConnected: '' };
 
 async function loadDeviceInfo() {
   try { deviceInfo = await get('/device'); } catch (e) { return; }
@@ -2158,6 +2162,7 @@ async function loadDeviceInfo() {
   showThemeLook();
   applyThemeLook();
   showDeviceName();
+  renderWifi();
   fillDeviceForm();
 }
 
@@ -2174,11 +2179,154 @@ function defaultLoginPassword() { return 'matrix' + (deviceInfo.boardId || ''); 
 
 function openSettings() {
   document.getElementById('themeSelect').value = themePref;
-  if (!SETTINGS_PAGE) {
-    fillDeviceForm();
-    document.getElementById('modalWifi').appendChild(document.getElementById('wifiFields'));
-  }
   openModal('settingsModal');
+  refreshWifi();
+}
+
+// The WiFi list and the form to add one, in every .wifi-box (settings page and the wheel).
+function buildWifiBoxes() {
+  for (const box of document.querySelectorAll('.wifi-box')) {
+    const field = (text, type, maxLength) => {
+      const label = element('label');
+      const input = element('input');
+      input.type = type;
+      input.maxLength = maxLength;
+      input.spellcheck = false;
+      input.autocapitalize = 'off';
+      input.autocomplete = type === 'password' ? 'new-password' : 'off';
+      label.append(tr(text), input);
+      return { label, input };
+    };
+    const ssid = field('Network name', 'text', 32);
+    const password = field('Password', 'password', 63);
+    const error = element('p', 'form-error');
+    const add = element('button', 'btn-accent btn-block');
+    add.type = 'button';
+    add.textContent = tr('Add network');
+    add.onclick = () => addWifi(box, ssid.input, password.input, error);
+    const note = element('p', 'settings-note');
+    note.textContent = tr('The board joins the first of these it finds. The password is sent unencrypted (http) and can not be read back.');
+    box.append(element('p', 'settings-note wifi-now'), element('div', 'wifi-list'), ssid.label, password.label, error, add, note);
+  }
+}
+
+function renderWifi() {
+  for (const box of document.querySelectorAll('.wifi-box')) {
+    const list = box.querySelector('.wifi-list');
+    if (!list) continue;
+    box.querySelector('.wifi-now').textContent = deviceInfo.wifiConnected
+      ? tr('Connected to {0}', deviceInfo.wifiConnected)
+      : tr(deviceInfo.wifiPrivate ? 'Connected to a private network (name not shown, not in the list below)' : 'Not connected to a WiFi');
+    list.textContent = '';
+    if ((deviceInfo.wifi || []).length) {
+      const heading = element('p', 'settings-note');
+      heading.textContent = tr('Saved networks:');
+      list.appendChild(heading);
+    }
+    // forgetting only on the settings page, not in the dialog of the wheel
+    const canForget = !box.closest('.modal');
+    for (const network of deviceInfo.wifi || []) list.appendChild(wifiRow(box, network, canForget));
+  }
+}
+
+function wifiButton(text, onclick) {
+  const button = element('button', 'btn-io btn-sm');
+  button.type = 'button';
+  button.textContent = tr(text);
+  button.onclick = onclick;
+  return button;
+}
+
+function wifiRow(box, network, canForget) {
+  const row = element('div', 'wifi-row');
+  const name = element('span');
+  name.textContent = network.ssid;
+  row.append(name, wifiButton('Edit', () => editWifi(box, row, network)));
+  if (canForget) row.append(wifiButton('Forget', () => forgetWifi(box, network.ssid)));
+  const label = element('label', 'wifi-show');
+  const show = element('input');
+  show.type = 'checkbox';
+  show.checked = network.show !== false;
+  show.onchange = async () => {
+    try { await post('/wifi/show', { ssid: network.ssid, show: show.checked }); network.show = show.checked; }
+    catch (e) { show.checked = !show.checked; }
+  };
+  label.append(tr('Show name and IP at start'), show);
+  row.append(label);
+  return row;
+}
+
+// The row becomes a form: a new name and a new password.
+// The saved password is never sent to the page, so there is nothing to show.
+function editWifi(box, row, network) {
+  const name = element('input');
+  name.type = 'text';
+  name.maxLength = 32;
+  name.value = network.ssid;
+  name.setAttribute('aria-label', tr('Network name'));
+  const password = element('input');
+  password.type = 'password';
+  password.maxLength = 63;
+  password.autocomplete = 'new-password';
+  password.placeholder = tr('new password (empty: unchanged)');
+  password.setAttribute('aria-label', tr('Password'));
+  const error = box.querySelector('.form-error');
+  row.className = 'wifi-row wifi-edit';
+  row.textContent = '';
+  row.append(name, password,
+    wifiButton('Save', () => addWifi(box, name, password, error, network.ssid)),
+    wifiButton('Cancel', renderWifi));
+}
+
+// only the WiFi part: what is typed in the Board module stays
+async function refreshWifi() {
+  let info;
+  try { info = await get('/device'); } catch (e) { return; }
+  deviceInfo.wifi = info.wifi;
+  deviceInfo.wifiConnected = info.wifiConnected;
+  deviceInfo.wifiPrivate = info.wifiPrivate;
+  renderWifi();
+}
+
+async function addWifi(box, ssidInput, passwordInput, error, old) {
+  const ssid = ssidInput.value.trim();
+  const password = passwordInput.value;
+  error.textContent = '';
+  if (!ssid) { error.textContent = tr('Enter the name of the network.'); return; }
+  if (password && (password.length < 8 || password.length > 63)) { error.textContent = tr('The WiFi password needs 8 to 63 characters.'); return; }
+  const body = { ssid };
+  if (old && old !== ssid) {   // a new name takes the password as typed (empty: an open network)
+    body.old = old;
+    body.password = password;
+  } else if (password || !(deviceInfo.wifi || []).some(n => n.ssid === ssid)) {
+    body.password = password;   // empty: a known network keeps its password, a new one is open
+  }
+  let reply;
+  try { reply = await post('/wifi/add', body); } catch (e) { error.textContent = tr('The board did not answer.'); return; }
+  if (!reply.ok) { error.textContent = reply.error ? tr(reply.error) : tr('Not saved.'); return; }
+  if (!old) ssidInput.value = passwordInput.value = '';
+  if (reply.restarting) {
+    box.textContent = tr('Saved. The board restarts and joins the network. Connect this device to the same WiFi, then open {0}', deviceInfo.hostname + '.local');
+    return;
+  }
+  error.textContent = tr('Saved.');
+  refreshWifi();
+}
+
+async function forgetWifi(box, ssid) {
+  if (!confirm(tr('Forget the network {0}?', ssid))) return;
+  try { await post('/wifi/forget', { ssid }); } catch (e) { box.querySelector('.form-error').textContent = tr('The board did not answer.'); return; }
+  refreshWifi();
+}
+
+// applies after the next restart
+async function setHotspot(box) {
+  if (!box.checked && !confirm(tr('Switch off the board\'s own WiFi? Without a known network it can then only be reached over USB.'))) { box.checked = true; return; }
+  try {
+    const reply = await post('/device/save', { hotspotEnabled: box.checked ? 1 : 0 });
+    deviceInfo.hotspotEnabled = box.checked ? 1 : 0;
+    if (reply.restarting) deviceStatus(tr('Restarting...'));
+  } catch (e) { box.checked = !box.checked; }
 }
 
 function deviceStatus(text) {
@@ -2188,10 +2336,6 @@ function deviceStatus(text) {
 function fillDeviceForm() {
   document.getElementById('deviceName').value = deviceInfo.name;
   document.getElementById('deviceHotspot').checked = !!deviceInfo.hotspotEnabled;
-  document.getElementById('deviceWifiSsid').value = deviceInfo.wifiSsid || '';
-  const wifiPassword = document.getElementById('deviceWifiPassword');
-  wifiPassword.value = '';
-  wifiPassword.placeholder = deviceInfo.hasWifiPassword ? tr('unchanged') : '';
   document.getElementById('deviceWebLogin').checked = !!deviceInfo.webLogin;
   document.getElementById('deviceWebLoginNote').textContent = tr('On: the page asks for user {0} and password {1} (the same as its own WiFi).',
     deviceInfo.boardId || 'id', defaultLoginPassword());
@@ -2224,19 +2368,13 @@ async function saveDeviceSettingsFromForm() {
   }
   if (!name) { deviceStatus(tr('The name can not be empty.')); return; }
   if (user && !password && !deviceInfo.hasPassword) { deviceStatus(tr('Enter a password for the user.')); return; }
-  const wifiSsid = document.getElementById('deviceWifiSsid').value.trim();
-  const wifiPassword = document.getElementById('deviceWifiPassword').value;
-  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { deviceStatus(tr('The WiFi password needs 8 to 63 characters.')); return; }
   if (password && password.length < 4) { deviceStatus(tr('The password needs at least 4 characters.')); return; }
-  const body = { name, hotspotEnabled: document.getElementById('deviceHotspot').checked ? 1 : 0,
+  const body = { name,
     webLogin: document.getElementById('deviceWebLogin').checked ? 1 : 0,
     bootFont: document.getElementById('deviceBootFont').value, user };
   if (user && password) body.password = password;
-  body.wifiSsid = wifiSsid;
-  if (wifiSsid && wifiPassword) body.wifiPassword = wifiPassword;
-  const restartNeeded = name !== deviceInfo.name || body.hotspotEnabled !== deviceInfo.hotspotEnabled ||
-    body.webLogin !== deviceInfo.webLogin || user !== (deviceInfo.user || '') || !!body.password ||
-    wifiSsid !== (deviceInfo.wifiSsid || '') || !!body.wifiPassword;
+  const restartNeeded = name !== deviceInfo.name ||
+    body.webLogin !== deviceInfo.webLogin || user !== (deviceInfo.user || '') || !!body.password;
   if (restartNeeded && !confirm(tr('Save and restart the board now? Saved drawings stay as they are.'))) return;
   await flushChanges();
   let reply;
@@ -2736,7 +2874,6 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id).style.display = 'none';
-  if (id === 'settingsModal') document.getElementById('moduleWifi').appendChild(document.getElementById('wifiFields'));
 }
 
 // a click on the dimmed area around the settings closes them
@@ -2782,6 +2919,8 @@ setInterval(async () => {
   catch (e) { /* the note on top says so */ }
   finally { motionPolling = false; }
 }, 250);
+
+buildWifiBoxes();
 
 /* ---------------- Pixels: the pixel editor, the second app of the page ----------------
 

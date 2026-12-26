@@ -124,16 +124,26 @@ struct PanelSettings {
 // Settings > Web page login uses the same id / password for the page.
 #define DEFAULT_PASSWORD_PREFIX "matrix"
 
+const int SAVED_WIFI_MAX = 8;
+const int HIDDEN_WIFI_MAX = 16;
+struct SavedWifi {
+  char ssid[33];       // 1 - 32 characters
+  char password[64];   // 8 - 63 characters, empty = an open network; never sent out
+};
 struct DeviceSettings {
   char    name[25] = "matrix";
   char    hostname[25] = "matrix";
   uint8_t hotspotEnabled = 1;           // 1 = open the own network when no known WiFi is found
   char    user[25] = "";                // user + password: the page, the API and OTA ask for them
   char    password[41] = "";            // never sent to the page
-  // the WiFi the board joins (Settings > WiFi network), tried before the ones in secrets.h.
-  // Old files without them: none (empty name), only secrets.h is used.
-  char    wifiSsid[33] = "";            // 1 - 32 characters, empty = none
-  char    wifiPassword[64] = "";        // 8 - 63 characters, empty = an open network; never sent to the page
+  // The WiFi networks entered on the page or over USB, newest first, tried before
+  // the ones in secrets.h. Old files with one "wifiSsid" become a list of one.
+  SavedWifi wifi[SAVED_WIFI_MAX] = {};
+  uint8_t wifiCount = 0;
+  // networks (saved or of secrets.h) whose name and IP the start screen does not
+  // show. Not in the list, or an old file without it: shown.
+  char    hiddenWifi[HIDDEN_WIFI_MAX][33] = {};
+  uint8_t hiddenWifiCount = 0;
   // the look of the web page (Settings > Theme), 100 = the theme as it is
   uint8_t uiBrightness = 100;           // 50 - 150 %
   uint8_t uiContrast = 100;             // 50 - 150 %
@@ -308,6 +318,17 @@ void pixelStreamToJson(JsonObject out);    // /state: port, and the token once i
 uint32_t pixelStreamStackLeft();           // [CORES]: the least stack its task had left (0 = no frame yet)
 bool loginActive();                        // device_settings.ino: a login is set
 bool loginRequired();                      // device_settings.ino: ... and asked for now (only on the own WiFi)
+// saved WiFi networks (device_settings.ino, wifi_setup.ino), usb_console.ino, web_server.ino
+bool addSavedWifi(const char* ssid, const char* password, String& error, const char* oldSsid = nullptr);
+bool forgetSavedWifi(const char* ssid);
+bool wifiShownAtStart(const char* ssid);
+bool setWifiShownAtStart(const char* ssid, bool show);   // false: no room left
+bool isKnownWifi(const char* ssid);                      // wifi_setup.ino: saved or of secrets.h
+void bootStatusLines(String& line1, String& line2);      // ... what the start screen says about the WiFi
+void knownWifiToJson(JsonArray out, bool withPrivate);
+bool isPrivateWifi(const String& ssid);    // from secrets.h and not saved on the board
+void handleUsbConsole();                   // usb_console.ino
+void saveAllAndRestart(unsigned long delayMs);   // web_server.ino
 bool wifiHotspotIsOn();                    // wifi_setup.ino
 
 // pixel_playback.ino: the board plays the steps of a drawing by itself (also without WiFi)

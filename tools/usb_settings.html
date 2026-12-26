@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Board settings over USB</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Settings of a matrix board over the USB cable, also when it can not be reached over WiFi.
+     Open this file in Chrome or Edge (Web Serial), from the
+     project folder: it looks like the board's page through the style sheets in ../web/. The other end: usb_console.ino. -->
+<link rel="stylesheet" href="../web/style.css">
+<link rel="stylesheet" href="../web/theme.css">
+<link rel="stylesheet" href="../web/themes.css">
+<link rel="stylesheet" href="../web/extras.css">
+<link rel="stylesheet" href="../web/wordmark.css">
+<style>
+  .container { max-width: 560px; margin: 0 auto; }
+  h1.wordmark { font-size: 76px; white-space: nowrap; }
+  .subtitle { text-align: center; }
+  #message { min-height: 1.4em; text-align: center; }
+  [hidden] { display: none !important; }
+</style></head><body>
+<div class="container">
+  <h1 class="wordmark">bright<span class="wordmark-2">byte</span></h1>
+  <p class="subtitle"><b>Settings over USB</b></p>
+  <p class="settings-note">Plug the board into this computer with a USB cable and close any serial monitor. After plugging in or restarting, the board answers once it has finished looking for WiFi (up to 20 s).</p>
+  <button type="button" id="connect" class="btn-accent btn-block">Connect</button>
+  <p id="message" class="code-error" role="status"></p>
+  <div id="panel" hidden>
+    <div class="control-group">
+      <h2>WiFi</h2>
+      <div class="settings-form">
+        <p class="settings-note" id="summary"></p>
+        <div id="list"></div>
+        <form id="addForm">
+          <label>Network name <input type="text" id="ssid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          <label>Password <input type="password" id="password" maxlength="63" autocomplete="new-password"></label>
+          <button class="btn-accent btn-block">Add network</button>
+        </form>
+        <p class="settings-note">Saved passwords can be replaced, never read. Networks from secrets.h are private: listed here over the cable, never on the board's page.</p>
+        <label class="settings-check">Own WiFi when no known network is found <input type="checkbox" id="hotspot"></label>
+      </div>
+    </div>
+    <div class="control-group">
+      <h2>Board</h2>
+      <div class="settings-form">
+        <label class="settings-check">Web page login <input type="checkbox" id="webLogin"></label>
+        <p class="settings-note" id="login"></p>
+        <form id="nameForm"><label>Name <input type="text" id="name" maxlength="24" required></label><button class="btn-io btn-block">Rename</button></form>
+      </div>
+    </div>
+    <button type="button" id="restart" class="btn-accent btn-block">Restart the board (applies the changes)</button>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let port = null, writer = null, waiting = null, status = {};
+
+function say(text) { $('message').textContent = text; }
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (port && port.readable) {
+    const reader = port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('USB ') || !waiting) continue;   // the rest is the board's log
+          try {
+            const reply = JSON.parse(line.slice(4));
+            if (reply.cmd === waiting.cmd) waiting.done(reply);
+          } catch (e) { /* a log line got into it: the request times out and is sent again */ }
+        }
+      }
+    } catch (e) {
+      break;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  disconnected();
+}
+
+function disconnected() {
+  if (!port) return;
+  port.close().catch(() => {});
+  port = writer = null;
+  $('panel').hidden = true;
+  $('connect').hidden = false;
+  say('The board is gone (unplugged or restarting). Connect again.');
+}
+
+// one command, one answer; null when the board does not answer
+function send(body, ms = 3000) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { waiting = null; resolve(null); }, ms);
+    waiting = { cmd: body.cmd, done: reply => { clearTimeout(timer); waiting = null; resolve(reply); } };
+    writer.write(new TextEncoder().encode('\n' + JSON.stringify(body) + '\n')).catch(disconnected);
+  });
+}
+
+async function refresh(tries = 1) {
+  for (let i = 0; i < tries && writer; i++) {
+    const reply = await send({ cmd: 'status' });
+    if (reply) { show(reply); return true; }
+  }
+  return false;
+}
+
+function show(reply) {
+  status = reply;
+  $('panel').hidden = false;
+  $('summary').textContent = reply.name + ' · ' + (reply.wifiConnected
+    ? 'connected to ' + reply.wifiConnected + ', ' + reply.ip
+    : reply.hotspotOn ? 'on its own WiFi ' + reply.boardId + ', ' + reply.ip : 'not connected');
+  renderList();
+  $('hotspot').checked = !!reply.hotspotEnabled;
+  $('webLogin').checked = !!(reply.webLogin || reply.ownLogin);
+  $('login').textContent = 'Asked only on the board\'s own WiFi. ' + (reply.ownLogin
+    ? 'Own user and password set; switching the login off removes them.'
+    : 'User: ' + reply.boardId + ', password: the default one (prefix + id).');
+  if (document.activeElement !== $('name')) $('name').value = reply.name;
+}
+
+function button(text, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn-io btn-sm';
+  b.textContent = text;
+  b.onclick = onclick;
+  return b;
+}
+
+function renderList() {
+  $('list').textContent = '';
+  for (const network of status.wifi) {
+    const row = document.createElement('div');
+    row.className = 'wifi-row';
+    const name = document.createElement('span');
+    name.textContent = network.ssid + (network.saved ? '' : ' (secrets.h)');
+    row.append(name, button('Edit', () => edit(row, network)));
+    if (network.saved) row.append(button('Forget', () => change({ cmd: 'wifi-forget', ssid: network.ssid })));
+    const label = document.createElement('label');
+    label.className = 'wifi-show';
+    const show = document.createElement('input');
+    show.type = 'checkbox';
+    show.checked = network.show;
+    show.onchange = () => change({ cmd: 'wifi-show', ssid: network.ssid, show: show.checked });
+    label.append('Show name and IP at start', show);
+    row.append(label);
+    $('list').append(row);
+  }
+}
+
+function edit(row, network) {
+  const name = document.createElement('input');
+  name.type = 'text';
+  name.maxLength = 32;
+  name.value = network.ssid;
+  name.disabled = !network.saved;
+  const password = document.createElement('input');
+  password.type = 'password';
+  password.maxLength = 63;
+  password.autocomplete = 'new-password';
+  password.placeholder = 'new password (empty: unchanged)';
+  row.className = 'wifi-row wifi-edit';
+  row.textContent = '';
+  row.append(name, password, button('Save', () => addWifi(name.value.trim(), password.value, network.ssid)), button('Cancel', renderList));
+}
+
+async function addWifi(ssid, password, old) {
+  if (!ssid) return false;
+  if (old && !password && status.wifi.some(n => n.ssid === old && !n.saved)) { renderList(); return false; }   // nothing to change
+  if (password && (password.length < 8 || password.length > 63)) { say('The WiFi password needs 8 to 63 characters.'); return false; }
+  const body = { cmd: 'wifi-add', ssid };
+  if (old && old !== ssid) {   // a new name takes the password as typed (empty: an open network)
+    body.old = old;
+    body.password = password;
+  } else if (password || !status.wifi.some(n => n.ssid === ssid)) {
+    body.password = password;
+  }
+  return change(body);
+}
+
+async function change(body) {
+  if (!writer) return false;
+  say('...');
+  const reply = await send(body);
+  if (!reply) { say('No answer from the board.'); return false; }
+  if (!reply.ok) { say(reply.error); return false; }
+  if (body.cmd === 'restart') { say('Restarting. Wait about 20 s, then connect again.'); return true; }
+  await refresh();
+  say('Saved. Restart the board to apply.');
+  return true;
+}
+
+$('connect').onclick = async () => {
+  if (!navigator.serial) { say('This browser can not use USB serial: open the file in Chrome or Edge.'); return; }
+  try {
+    const chosen = await navigator.serial.requestPort();
+    await chosen.open({ baudRate: 115200 });
+    port = chosen;
+  } catch (e) {
+    say('Not connected: ' + e.message);
+    return;
+  }
+  writer = port.writable.getWriter();
+  readLoop();
+  $('connect').hidden = true;
+  say('Waiting for the board...');
+  if (await refresh(8)) say('');
+  else say('No answer. Is it a matrix board with current firmware? Unplug it and try again.');
+};
+$('addForm').onsubmit = async event => {
+  event.preventDefault();
+  if (await addWifi($('ssid').value.trim(), $('password').value)) event.target.reset();
+};
+$('nameForm').onsubmit = event => { event.preventDefault(); change({ cmd: 'name', name: $('name').value }); };
+$('hotspot').onchange = event => change({ cmd: 'hotspot', on: event.target.checked });
+$('webLogin').onchange = event => change({ cmd: 'login', on: event.target.checked });
+$('restart').onclick = () => change({ cmd: 'restart' });
+</script>
+</body></html>
