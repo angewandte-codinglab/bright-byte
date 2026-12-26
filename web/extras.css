@@ -170,3 +170,8 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 }
 .form-error:empty { display: none; }
 .file-dirty { color: var(--warn); }
+
+/* ---- / = the pixel editor, /settings = the settings (data-page on <html>) ---- */
+html:not([data-page='settings']) [data-on='settings'], html[data-page='settings'] [data-on='main'] { display: none !important; }
+.settings-back { text-align: center; margin: 12px 0; }
+.settings-back a { margin-left: 12px; color: var(--accent); }

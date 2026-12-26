@@ -33,6 +33,7 @@ import build_web_page as page  # noqa: E402  (its writing only runs as a script)
 ROUTES = {
     "/": ("PAGE_HTML", "text/html; charset=utf-8"),
     "/index.html": ("PAGE_HTML", "text/html; charset=utf-8"),
+    "/settings": ("PAGE_HTML", "text/html; charset=utf-8"),
     "/style.css": ("PAGE_CSS", "text/css; charset=utf-8"),
     "/app.js": ("PAGE_JS", "application/javascript; charset=utf-8"),
     "/fonts.js": ("PAGE_FONTS", "application/javascript; charset=utf-8"),

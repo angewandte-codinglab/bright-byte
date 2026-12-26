@@ -391,6 +391,7 @@ static void routePage(const char* path, const char* type, const char* content) {
 void setupWebServer() {
   // the page: its first load after a boot ends the boot screen (the outro, hub75.ino)
   server.on("/", HTTP_GET, []() { if (allowed()) { askBootOutro(); server.send_P(200, "text/html", PAGE_HTML); } });
+  server.on("/settings", HTTP_GET, []() { if (allowed()) server.send_P(200, "text/html", PAGE_HTML); });
   routePage("/style.css", "text/css", PAGE_CSS);
   routePage("/app.js", "application/javascript", PAGE_JS);
   // the pixel fonts, only fetched when the pixel editor's Text tool is used
@@ -416,6 +417,13 @@ void setupWebServer() {
 
   route("/image", HTTP_POST, handleImage);
   route("/image/show", HTTP_POST, handleImageShow);
+  route("/image/stream", HTTP_POST, []() {   // Pixels was opened: the live stream starts (port 81, pixel_stream.cpp)
+    startPixelStream();
+    JsonDocument reply;
+    reply["ok"] = true;
+    pixelStreamToJson(reply["stream"].to<JsonObject>());   // no token: it did not start, the page uses POST /image
+    sendJson(reply);
+  });
   route("/drawings", HTTP_GET, handleDrawings);
   route("/drawing", HTTP_GET, handleDrawing);
   route("/drawing/save", HTTP_POST, handleDrawingSave);
@@ -450,7 +458,6 @@ void setupWebServer() {
   server.onNotFound([]() { if (allowed()) server.send(404, "text/plain", "not found"); });
   server.begin();
   Serial.println("[OK] web server started");
-  startPixelStream();   // the live stream of the pixel editor, port 81 (pixel_stream.cpp)
 }
 
 void handleWebServer() {

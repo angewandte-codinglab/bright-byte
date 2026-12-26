@@ -110,8 +110,8 @@ void setup() {
   setupOta();
   setupWebServer();
   // The web task starts last: until here setup() was alone with the settings.
-  // Stack like loop().
-  if (xTaskCreatePinnedToCore(webTask, "web", 32 * 1024, nullptr, 1, &webTaskHandle, 0) != pdPASS) {
+  // Half the stack of loop(): no handler needs more.
+  if (xTaskCreatePinnedToCore(webTask, "web", 16 * 1024, nullptr, 1, &webTaskHandle, 0) != pdPASS) {
     Serial.println("[FAIL] web task could not start");
   }
   Serial.println("[OK] ready");

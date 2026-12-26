@@ -53,6 +53,10 @@ Without a release on the site, *own file* flashes a `firmware.bin` from `.pio/bu
 
 If no known WiFi can be joined the board opens its own WPA2 network named by its id (e.g. `3479`, password `matrix3479`) -> http://192.168.4.1.
 
+## Settings
+
+The settings of the board have their own page, `/settings`: WiFi, name and login, the look of the page, image, dithering, panels, schedule and motion sensor. The wheel on the pixel editor page keeps theme and WiFi. The **Display** module next to the editor has brightness, bit depth, black floor and **vary colors** (hue, saturation and brightness stray a little from pixel to pixel, only on the panels).
+
 ## Pixel editor
 
 The **Pixels** area draws pixel by pixel on a picture as big as the panels (64 x 32 per panel). Every change goes to the panels right away over the live stream (only what changed is sent). Brightness, dithering and the schedule work on the drawing.

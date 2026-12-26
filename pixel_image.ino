@@ -82,7 +82,7 @@ static void presentPixelImage() {
   if (!picture) picture = imageRgb;
   if (!picture || !buffer || panelIsScheduledOff()) return;
   uint32_t brightness = combinedBrightness();
-  ditherPicture(picture, MATRIX_WIDTH, displayPixelHeight(), buffer, panelSettings.skipPixels, brightness);
+  ditherPicture(variedPicture(picture, MATRIX_WIDTH, displayPixelHeight()), MATRIX_WIDTH, displayPixelHeight(), buffer, panelSettings.skipPixels, brightness);
   drawMotionCursor(buffer, displayPixelHeight());   // the motion pen (motion.ino)
   uint32_t showStartedAtUs = micros();
   showDisplay();

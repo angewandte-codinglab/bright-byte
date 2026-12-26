@@ -432,9 +432,11 @@ bool updateDitherFrame() {
   uint8_t skip = panelSettings.skipPixels;   // a still picture (a drawing) must show the new spacing
   uint16_t vignette = panelSettings.vignette;   // the same for the vignette
   static uint16_t builtVignette = 0;
+  uint32_t vary = colorVaryKey();   // and for the color variation
+  static uint32_t builtVary = 0;
   if (isBuilt && patternNumber == builtPattern && amount == builtAmount && step == builtStep
       && enabled == builtEnabled && mode == builtMode && palette == builtPalette && skip == builtSkip
-      && vignette == builtVignette) {
+      && vignette == builtVignette && vary == builtVary) {
     if (tablesChanged) ditherVersion++;
     return tablesChanged;
   }
@@ -466,6 +468,7 @@ bool updateDitherFrame() {
   builtPalette = palette;
   builtSkip = skip;
   builtVignette = vignette;
+  builtVary = vary;
   ditherVersion++;
   return true;
 }
@@ -494,12 +497,14 @@ uint16_t ditheredPixel(const DitherColor& color, int x, int y) {
 
 // One entry per 8-bit value (color) or per gray (grayscale), built again only
 // when the brightness, the kind of dither, the bit depths or the curve changed.
-// About 9 KB in internal RAM (read for every pixel).
-static struct {
-  DitherChannel redBlue[256], green[256];        // kind 0, 1 (green = greenLike in 1)
-  LegacyGray legacy[256];                        // kind 2
-  ReducedChannel redRedBlue[256], redGreen[256]; // kind 3, 4
-  ReducedLegacy redLegacy[256];                  // kind 5
+// 3.5 KB in internal RAM (read for every pixel). The kinds share the same place: only one
+// is in use, and another kind builds its tables again (ditherPictureTo()).
+static union DitherTables {
+  struct { DitherChannel redBlue[256], green[256]; };         // kind 0, 1 (green = greenLike in 1)
+  LegacyGray legacy[256];                                     // kind 2
+  struct { ReducedChannel redRedBlue[256], redGreen[256]; };  // kind 3, 4
+  ReducedLegacy redLegacy[256];                               // kind 5
+  DitherTables() {}   // a static one starts as zeros, buildTables() fills it
 } tables;
 static uint32_t tablesBrightness = 0xFFFFFFFF, tablesCurve = 0, tablesSteps = 0;
 static int tablesKind = -1;

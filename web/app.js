@@ -8,7 +8,28 @@
    target 'panel'    = panel settings (saved once for the device)
 ------------------------------------------------------------------- */
 
+const SETTINGS_PAGE = document.documentElement.dataset.page === 'settings';
+const VARY_ON = values => Number(values.varyColors) === 1;
+
 const SECTIONS = [
+  // in the Display module of the apps view
+  { title: 'Display', place: 'display', items: [
+    { key: 'panelBrightness', target: 'panel', label: 'Main brightness', type: 'range', min: 0, max: 100, unit: '%',
+      title: 'Hardware dimming: the LEDs are lit for a shorter time, every color step stays, no dither. Tip for a visible dither: main brightness 100 and a low depth.' },
+    { key: 'bitDepth', target: 'panel', label: 'Bit depth (reboot)', type: 'range', min: 1, max: 6,
+      title: 'Lower = fewer WiFi artifacts, fewer brightness steps (the dither fills in between)' },
+    { key: 'blackFloor', target: 'panel', label: 'Black floor', type: 'checkbox',
+      title: 'On: a color above 0 is never black, at least the dimmest LED step (solid, no dither below it). Keeps dark colors visible with a gamma curve, mostly useful with Dithering off.' },
+    { key: 'varyColors', target: 'panel', label: 'vary colors', type: 'checkbox',
+      title: 'Hue, saturation and brightness stray a little from pixel to pixel. Only on the panels: the saved drawing keeps its colors. For the whole device.' },
+    { key: 'varyHue', target: 'panel', label: 'Vary hue', type: 'range', min: 0, max: 180, showWhen: VARY_ON, format: v => '\u00b1' + v + '\u00b0',
+      title: 'How far the hue of a pixel may move.' },
+    { key: 'varySaturation', target: 'panel', label: 'Vary saturation', type: 'range', min: 0, max: 100, showWhen: VARY_ON, format: v => '\u00b1' + v + '%',
+      title: 'Share of the color\'s own saturation. White and grays stay gray.' },
+    { key: 'varyBrightness', target: 'panel', label: 'Vary brightness', type: 'range', min: 0, max: 100, showWhen: VARY_ON, format: v => '\u00b1' + v + '%',
+      title: 'Share of the color\'s own brightness. Black stays black.' },
+    { type: 'note', className: 'reboot-needed' },
+  ]},
   // same order and names as the Dithering section of Noise Fields
   { title: 'Dithering', enable: { key: 'ditherEnabled', target: 'panel',
       title: 'Enable dithering. Off: plain color, every channel truncated to the panel step below, no dither at all (and no grayscale).' },
@@ -36,8 +57,6 @@ const SECTIONS = [
     { type: 'note', className: 'panel-save-note' },
   ]},
   { title: 'Image', items: [
-    { key: 'panelBrightness', target: 'panel', label: 'Main brightness', type: 'range', min: 0, max: 100, unit: '%',
-      title: 'Hardware dimming: the LEDs are lit for a shorter time, every color step stays, no dither. Tip for a visible dither: main brightness 100 and a low depth.' },
     { key: 'skipPixels', target: 'panel', label: 'Skip pixels', type: 'range', min: 1, max: 16,
       format: v => v === 1 ? tr('off') : tr('every {0}{1} drawn', v, v === 2 ? 'nd' : v === 3 ? 'rd' : 'th'),
       title: 'Only every n-th LED is drawn, the others stay black, spread evenly over the panels (2 = a checkerboard, half the LEDs; 4 = one LED in four). 1 = off, every LED drawn. Saves power. For the whole device.' },
@@ -53,8 +72,6 @@ const SECTIONS = [
     { key: 'gamma10', target: 'panel', label: 'Gamma value', type: 'range', min: 10, max: 40,
       format: v => (v / 10).toFixed(1), showWhen: values => Number(values.gammaMode) === 2,
       title: 'Exponent of the power curve: 1.0 = linear, 2.2 = like a screen, higher = darker mid tones.' },
-    { key: 'blackFloor', target: 'panel', label: 'Black floor', type: 'checkbox',
-      title: 'On: a color above 0 is never black, at least the dimmest LED step (solid, no dither below it). Keeps dark colors visible with a gamma curve, mostly useful with Dithering off.' },
     { type: 'button', label: 'Save settings', action: () => savePanelSettings() },
     { type: 'note', className: 'panel-save-note' },
   ]},
@@ -87,8 +104,6 @@ const SECTIONS = [
     { key: 'panelLayout', target: 'panel', label: 'Panel layout (reboot)', type: 'select',
       options: [[-2, 'Serpentine'], [2, 'Progressive']],
       title: 'How the cable runs through the panels: Serpentine = every second panel is upside down (short cables), Progressive = all panels the same way up. Applies after a reboot.' },
-    { key: 'bitDepth', target: 'panel', label: 'Bit depth (reboot)', type: 'range', min: 1, max: 6,
-      title: 'Lower = fewer WiFi artifacts, fewer brightness steps (the dither fills in between)' },
     { key: 'doubleBuffer', target: 'panel', label: 'Double buffer (reboot)', type: 'checkbox',
       title: 'On: every picture is drawn in the background and swapped in whole, no tearing. Off: drawn straight onto the panel (flicker and tearing possible), but half the RAM, which allows more panels or a higher bit depth.' },
     { key: 'showLastContent', target: 'panel', label: 'Show last content on startup', type: 'checkbox',
@@ -230,16 +245,18 @@ function setPanelSaveNote(text) {
 }
 
 function showRebootNote() {
-  const note = document.getElementById('rebootNote');
-  note.innerHTML = tr('Reboot needed to apply panel count / layout / bit depth.') + ' ' +
-    '<button type="button" class="btn-sm" onclick="rebootDevice()">' + tr('Reboot now (saves settings)') + '</button>';
+  // Panel settings (settings page) and Display (bit depth, apps view)
+  for (const note of document.querySelectorAll('#rebootNote, .reboot-needed')) {
+    note.innerHTML = tr('Reboot needed to apply panel count / layout / bit depth.') + ' ' +
+      '<button type="button" class="btn-sm" onclick="rebootDevice()">' + tr('Reboot now (saves settings)') + '</button>';
+  }
 }
 
 const REBOOTING_TEXT = tr('Rebooting... reload this page in a few seconds.');
 
 async function rebootDevice() {
   await post('/reboot');
-  document.getElementById('rebootNote').textContent = REBOOTING_TEXT;
+  for (const note of document.querySelectorAll('#rebootNote, .reboot-needed')) note.textContent = REBOOTING_TEXT;
 }
 
 // the Save settings button at the end of the page: edits not sent yet first, then the
@@ -273,6 +290,11 @@ function element(tag, className, html) {
 
 function buildControls() {
   for (const section of SECTIONS) {
+    if (section.place === 'display') {   // its module is in index.html, only the rows are built
+      const module = document.querySelector(".control-group[data-collapse='Display']");
+      for (const def of section.items) module.appendChild(buildControl(def));
+      continue;
+    }
     const container = document.getElementById(section.place === 'setup' ? 'setupControls' : 'controls');
     const group = element('div', 'control-group');
     group.dataset.collapse = section.title;   // the English name: the key of the collapsed state and the module order
@@ -556,6 +578,7 @@ async function loadDeviceInfo() {
   showThemeLook();
   applyThemeLook();
   showDeviceName();
+  fillDeviceForm();
 }
 
 function showDeviceName() {
@@ -571,6 +594,18 @@ function defaultLoginPassword() { return 'matrix' + (deviceInfo.boardId || ''); 
 
 function openSettings() {
   document.getElementById('themeSelect').value = themePref;
+  if (!SETTINGS_PAGE) {
+    fillDeviceForm();
+    document.getElementById('modalWifi').appendChild(document.getElementById('wifiFields'));
+  }
+  openModal('settingsModal');
+}
+
+function deviceStatus(text) {
+  for (const status of document.querySelectorAll('.device-status')) status.textContent = text;
+}
+
+function fillDeviceForm() {
   document.getElementById('deviceName').value = deviceInfo.name;
   document.getElementById('deviceHotspot').checked = !!deviceInfo.hotspotEnabled;
   document.getElementById('deviceWifiSsid').value = deviceInfo.wifiSsid || '';
@@ -590,9 +625,8 @@ function openSettings() {
   password.type = ownLogin ? 'password' : 'text';
   password.value = ownLogin ? '' : defaultLoginPassword();
   password.placeholder = ownLogin ? tr('unchanged') : '';
-  document.getElementById('settingsError').textContent = '';
+  deviceStatus('');
   updateDeviceHost();
-  openModal('settingsModal');
 }
 
 function updateDeviceHost() {
@@ -601,7 +635,6 @@ function updateDeviceHost() {
 }
 
 async function saveDeviceSettingsFromForm() {
-  const error = document.getElementById('settingsError');
   const name = document.getElementById('deviceName').value.trim();
   let user = document.getElementById('deviceUser').value.trim();
   let password = document.getElementById('devicePassword').value;
@@ -609,12 +642,12 @@ async function saveDeviceSettingsFromForm() {
   if (!deviceInfo.hasPassword && (user === '' || (user === deviceInfo.boardId && (password === defaultLoginPassword() || password === '')))) {
     user = ''; password = '';
   }
-  if (!name) { error.textContent = tr('The name can not be empty.'); return; }
-  if (user && !password && !deviceInfo.hasPassword) { error.textContent = tr('Enter a password for the user.'); return; }
+  if (!name) { deviceStatus(tr('The name can not be empty.')); return; }
+  if (user && !password && !deviceInfo.hasPassword) { deviceStatus(tr('Enter a password for the user.')); return; }
   const wifiSsid = document.getElementById('deviceWifiSsid').value.trim();
   const wifiPassword = document.getElementById('deviceWifiPassword').value;
-  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { error.textContent = tr('The WiFi password needs 8 to 63 characters.'); return; }
-  if (password && password.length < 4) { error.textContent = tr('The password needs at least 4 characters.'); return; }
+  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { deviceStatus(tr('The WiFi password needs 8 to 63 characters.')); return; }
+  if (password && password.length < 4) { deviceStatus(tr('The password needs at least 4 characters.')); return; }
   const body = { name, hotspotEnabled: document.getElementById('deviceHotspot').checked ? 1 : 0,
     webLogin: document.getElementById('deviceWebLogin').checked ? 1 : 0,
     bootFont: document.getElementById('deviceBootFont').value, user };
@@ -627,15 +660,15 @@ async function saveDeviceSettingsFromForm() {
   if (restartNeeded && !confirm(tr('Save and restart the board now? Saved drawings stay as they are.'))) return;
   await flushChanges();
   let reply;
-  try { reply = await post('/device/save', body); } catch (e) { error.textContent = tr('The board did not answer.'); return; }
-  if (!reply.ok) { error.textContent = reply.error ? tr(reply.error) : tr('Not saved.'); return; }
-  if (reply.restarting === false) { error.textContent = tr('Saved.'); deviceInfo.bootFont = body.bootFont; return; }
+  try { reply = await post('/device/save', body); } catch (e) { deviceStatus(tr('The board did not answer.')); return; }
+  if (!reply.ok) { deviceStatus(reply.error ? tr(reply.error) : tr('Not saved.')); return; }
+  if (reply.restarting === false) { deviceStatus(tr('Saved.')); deviceInfo.bootFont = body.bootFont; return; }
   const target = 'http://' + reply.hostname + '.local/';
-  document.querySelector('#settingsModal .settings-form').innerHTML =
-    '<h3>' + tr('Restarting...') + '</h3><p>' + (reply.hostname !== deviceInfo.hostname
+  const message = '<b>' + tr('Restarting...') + '</b> ' + (reply.hostname !== deviceInfo.hostname
       ? tr('The board is back in a few seconds at {0}', '<a href="' + target + '">' + target + '</a>')
       : tr('The board is back in a few seconds, reload this page')) +
-    (user ? ' ' + tr('(log in with the new password)') : '') + '.</p>';
+    (user ? ' ' + tr('(log in with the new password)') : '') + '.';
+  for (const status of document.querySelectorAll('.device-status')) status.innerHTML = message;
   if (reply.hostname !== deviceInfo.hostname) setTimeout(() => { location.href = target; }, 9000);
 }
 
@@ -902,7 +935,8 @@ function downloadJson(filename, data) {
 // count: { "2": [["Colors", "Image"], ["Presets", ...]], ... }. A module
 // missing from a saved order (new in a firmware update) goes to the shortest
 // column, names that no longer exist are skipped.
-const LAYOUT_STORAGE_KEY = 'brightByteModuleLayout';
+// the settings view keeps its own order
+const LAYOUT_STORAGE_KEY = 'brightByteModuleLayout' + (SETTINGS_PAGE ? 'Settings' : '');
 const COLUMN_MIN_WIDTH = 340, COLUMN_GAP = 15;
 let moduleList = [];      // in the default (page) order
 let columnCount = 0;
@@ -912,13 +946,16 @@ function moduleName(group) { return group.dataset.collapse; }
 // Every board's page starts with this order (the layout of bright1814 on
 // 2026-11-18, 4 columns; fewer or more columns keep its order). A browser
 // with its own saved order keeps that; Reset module order comes back here.
-const DEFAULT_MODULE_LAYOUT = { 4: [['Playback'], ['Image'], ['Dithering'], ['Panel settings', 'Schedule', 'Motion sensor']], last: 4 };
+const DEFAULT_MODULE_LAYOUTS = {
+  main: { 4: [['Playback'], ['Display'], [], []], last: 4 },
+  settings: { 4: [['WiFi', 'Board'], ['Image'], ['Dithering'], ['Panel settings', 'Schedule', 'Motion sensor']], last: 4 },
+};
 
 // modules renamed since: an order saved under the old name keeps its place
 const RENAMED_MODULES = { Brightness: 'Image' };
 
 function loadLayouts() {
-  const fallback = () => JSON.parse(JSON.stringify(DEFAULT_MODULE_LAYOUT));
+  const fallback = () => JSON.parse(JSON.stringify(DEFAULT_MODULE_LAYOUTS[SETTINGS_PAGE ? 'settings' : 'main']));
   let layouts;
   try { layouts = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY)); } catch (e) { layouts = null; }
   if (!layouts || typeof layouts !== 'object') return fallback();
@@ -935,10 +972,10 @@ function saveLayouts(layouts) {
   try { localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layouts)); } catch (e) { /* private window */ }
 }
 
-function columnDivs() { return [...document.querySelectorAll('#moduleColumns > .module-column')]; }
+function columnDivs() { return [...document.querySelectorAll('.module-columns > .module-column')]; }
 
 function fittingColumnCount() {
-  const width = document.getElementById('moduleColumns').clientWidth;
+  const width = document.getElementById(SETTINGS_PAGE ? 'settingsColumns' : 'moduleColumns').clientWidth;
   return Math.max(1, Math.min(moduleList.length, Math.floor((width + COLUMN_GAP) / (COLUMN_MIN_WIDTH + COLUMN_GAP))));
 }
 
@@ -971,7 +1008,7 @@ function layoutModules(force) {
   const count = fittingColumnCount();
   if (count === columnCount && !force) return;
   columnCount = count;
-  const holder = document.getElementById('moduleColumns');
+  const holder = document.getElementById(SETTINGS_PAGE ? 'settingsColumns' : 'moduleColumns');
   holder.textContent = '';
   const columns = [];
   for (let i = 0; i < count; i++) columns.push(holder.appendChild(element('div', 'module-column')));
@@ -1102,7 +1139,8 @@ window.addEventListener('touchmove', e => { if (moduleDrag && moduleDrag.active)
 window.addEventListener('resize', () => { if (!moduleDrag) layoutModules(false); });
 
 function initModuleLayout() {
-  moduleList = [...document.querySelectorAll('.panels .control-group:not(.wide-group)')];
+  moduleList = [...document.querySelectorAll('.panels .control-group:not(.wide-group)')]
+    .filter(g => !g.closest(SETTINGS_PAGE ? "[data-on='main']" : "[data-on='settings']"));
   for (const g of moduleList) {
     if (!g.dataset.collapse) g.dataset.collapse = g.querySelector(':scope > h2').textContent.trim();
     initModuleDrag(g);
@@ -1118,6 +1156,7 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id).style.display = 'none';
+  if (id === 'settingsModal') document.getElementById('moduleWifi').appendChild(document.getElementById('wifiFields'));
 }
 
 // a click on the dimmed area around the settings closes them
@@ -1155,7 +1194,7 @@ function showMotion(motion) {
 let motionPolling = false;
 setInterval(async () => {
   const readout = document.getElementById('motionReadout');
-  if (!readout || motionPolling || document.hidden) return;
+  if (!SETTINGS_PAGE || !readout || motionPolling || document.hidden) return;
   const group = readout.closest('.control-group');
   if (group && group.classList.contains('collapsed')) return;
   motionPolling = true;
