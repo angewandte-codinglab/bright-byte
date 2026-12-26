@@ -96,6 +96,13 @@ struct PanelSettings {
   // vignette = how dark the edges get (0 - 100 %, 0 = off)
   uint8_t vignette = 0;
 
+  // color variation of everything on the panels (color_vary.ino): how far hue, saturation and
+  // brightness may move from the color. Old files without the keys: off.
+  uint8_t varyColors = 0;               // 1 = on
+  uint8_t varyHue = 10;                 // 0 - 180 degrees, up and down
+  uint8_t varySaturation = 20;          // 0 - 100 % of the color's own saturation
+  uint8_t varyBrightness = 30;          // 0 - 100 % of the color's own brightness
+
   // motion sensor (motion.ino). Old files without the keys: off, sensitivity 50.
   uint8_t motionEnabled = 0;            // 1 = the accelerometer is read: the motion pen of the Pixels tab
   uint8_t motionSensitivity = 50;       // 1 - 100
@@ -195,6 +202,13 @@ struct ChannelSteps {
 
 extern VisualSettings visualSettings;
 extern PanelSettings panelSettings;
+
+// Changes with every setting of the color variation, 0 = off (a still picture is shown again then).
+inline uint32_t colorVaryKey() {
+  const PanelSettings& s = panelSettings;
+  if (!s.varyColors || !(s.varyHue | s.varySaturation | s.varyBrightness)) return 0;
+  return 0x1000000UL | ((uint32_t)s.varyHue << 16) | ((uint32_t)s.varySaturation << 8) | s.varyBrightness;
+}
 extern ScheduleSettings scheduleSettings;
 extern DeviceSettings deviceSettings;
 
@@ -235,6 +249,8 @@ bool ditherIsGrayscale();
 void buildLegacyGrayscalePalette();
 uint8_t grayOf(uint8_t red, uint8_t green, uint8_t blue);
 bool updateDitherFrame();
+// color_vary.ino: the picture with the color variation, or the picture itself when it is off
+const uint8_t* variedPicture(const uint8_t* rgb, int width, int height);
 uint32_t currentDitherVersion();
 uint16_t ditheredPixel(const DitherColor& color, int x, int y);
 
@@ -287,8 +303,8 @@ bool applyPixelStreamFrame(const uint8_t* frame, size_t length, const char*& err
 
 // pixel_stream.cpp: the live stream of the pixel editor (WebSocket), POST /image stays as the fallback
 const uint16_t STREAM_PORT = 81;
-void startPixelStream();                   // setupWebServer()
-void pixelStreamToJson(JsonObject out);    // /state: port + token (nothing when it did not start)
+void startPixelStream();                   // POST /image/stream: the page opened Pixels
+void pixelStreamToJson(JsonObject out);    // /state: port, and the token once it runs
 uint32_t pixelStreamStackLeft();           // [CORES]: the least stack its task had left (0 = no frame yet)
 bool loginActive();                        // device_settings.ino: a login is set
 bool loginRequired();                      // device_settings.ino: ... and asked for now (only on the own WiFi)

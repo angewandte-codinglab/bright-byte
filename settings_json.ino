@@ -53,6 +53,10 @@ void panelSettingsToJson(const PanelSettings& s, JsonObject out) {
   out["blackFloor"] = s.blackFloor;
   out["skipPixels"] = s.skipPixels;
   out["vignette"] = s.vignette;
+  out["varyColors"] = s.varyColors;
+  out["varyHue"] = s.varyHue;
+  out["varySaturation"] = s.varySaturation;
+  out["varyBrightness"] = s.varyBrightness;
   out["motionEnabled"] = s.motionEnabled;
   out["motionSensitivity"] = s.motionSensitivity;
   out["motionMouseMode"] = s.motionMouseMode;
@@ -92,6 +96,10 @@ bool panelSettingsFromJson(JsonObjectConst in, PanelSettings& s) {
   // skipEnabled / skipAmount / skipOnlyDrawing of older files (coarse pixels, removed) are ignored
   readNumber(in, "skipPixels", s.skipPixels, 1, 16);
   readNumber(in, "vignette", s.vignette, 0, 100);           // old files: off
+  readNumber(in, "varyColors", s.varyColors, 0, 1);
+  readNumber(in, "varyHue", s.varyHue, 0, 180);
+  readNumber(in, "varySaturation", s.varySaturation, 0, 100);
+  readNumber(in, "varyBrightness", s.varyBrightness, 0, 100);
   // motion: old files have none of these, they stay off (sensitivity 50)
   readNumber(in, "motionEnabled", s.motionEnabled, 0, 1);
   readNumber(in, "motionSensitivity", s.motionSensitivity, 1, 100);

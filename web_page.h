@@ -7,7 +7,9 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang='en'><head><meta charset='utf-8'><title>bright-byte</title>
 <meta name='viewport' content='width=device-width, initial-scale=1'>
 <link rel="stylesheet" href="/style.css">
-<script>try {
+<script>// one page, two addresses: / = the pixel editor, /settings = the settings of the board (data-on, see extras.css)
+document.documentElement.dataset.page = /\/settings\/?$/.test(location.pathname) ? 'settings' : 'main';
+try {
   const pref = localStorage.getItem('brightByteTheme') || 'ice';   // dark | light | auto | one of the themes in themes.css
   if (['candy', 'sorbet', 'paper', 'ocean', 'sunset', 'phosphor', 'forest', 'earth', 'sand', 'ice', 'cyber', 'circuit', 'plasma', 'chrome'].includes(pref)) document.documentElement.dataset.theme = pref;
   else if (pref === 'light' || (pref === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
@@ -19,12 +21,14 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <button type='button' class='btn-io settings-wheel' onclick="openSettings()" title='Settings' aria-label='Settings'>&#9881;&#xFE0E;</button>
   <h1 class='wordmark'>bright<span class='wordmark-2'>byte</span></h1>
   <p class='subtitle' id='ip-display'>matrix.local</p>
+  <p class='settings-back' data-on='settings'><b>Settings</b> <a href='/'>&larr; Back to the apps</a></p>
+  <p class='settings-back' data-on='main'><a href='/settings'>Settings</a></p>
 
   <!-- all modules: side by side where the screen allows (CSS columns, see extras.css) -->
   <div class='panels'>
 
   <!-- Pixel editor: draws pixel by pixel, the picture goes live to the panels (pixel_editor.js, pixel_image.ino) -->
-  <div class='control-group pixels-group wide-group' data-collapse='Pixels' id='pixelsApp' role='region'>
+  <div class='control-group pixels-group wide-group' data-on='main' data-collapse='Pixels' id='pixelsApp' role='region'>
     <h2>Pixels: <span id='pxFileName'>untitled</span> <span id='pxSaveNote' class='save-note' hidden></span> <span id='pxSleepNote' class='sleep-note' hidden title='The schedule has the panel off right now (see Schedule)'>in sleep mode!</span></h2>
     <div class='px-toolbar'>
       <button type='button' class='btn-io btn-sm' id='pxNew' title='A new, empty drawing (Ctrl + Z brings the old one back)'>New</button>
@@ -152,7 +156,7 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   </div>
 
   <!-- Pixels only: plays the steps of the drawing again, on the screen and the panels (pixel_editor.js) -->
-  <div class='control-group' data-collapse='Playback' id='pxPlayback'>
+  <div class='control-group' data-on='main' data-collapse='Playback' id='pxPlayback'>
     <h2>Playback</h2>
     <div class='button-row px-play-buttons'>
       <button type='button' class='btn-io btn-sm' id='pxPlayFirst' title='First step'>|&lt;</button>
@@ -193,13 +197,76 @@ browser by itself; Save keeps it on the board for every browser.</pre>
   </div>
 
   <!-- Image, Dithering: built by app.js from SECTIONS (display: contents: every module is a column item) -->
-  <div id='controls' class='contents'></div>
+  <div id='controls' class='contents' data-on='settings'></div>
+
+  <!-- what the panels do with the drawing: rows built by app.js -->
+  <div class='control-group' data-on='main' data-collapse='Display'>
+    <h2>Display</h2>
+  </div>
 
   <!-- Panels (rarely touched): built by app.js -->
-  <div id='setupControls' class='contents'></div>
+  <div id='setupControls' class='contents' data-on='settings'></div>
+
+  <!-- WiFi of the board -->
+  <div class='control-group' data-on='settings' data-collapse='WiFi'>
+    <h2>WiFi</h2>
+    <div class='settings-form' id='moduleWifi'>
+      <div id='wifiFields'>
+    <label>WiFi network <input type='text' id='deviceWifiSsid' maxlength='32' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='name of your WiFi'></label>
+    <label>WiFi password <input type='password' id='deviceWifiPassword' maxlength='63' autocomplete='new-password'></label>
+    <p class='settings-note'>The WiFi the board joins (your home or school network). Then the page needs no login. Empty name: none. The password stays on the board and is never shown again. Without a reachable WiFi the board opens its own one.</p>
+    <label class='settings-check'>Own WiFi when no known network is found
+      <input type='checkbox' id='deviceHotspot'>
+    </label>
+    <p class='settings-note'>Off: when the known WiFi is gone, the board has no network of its own and can only be reached once that WiFi is back (it keeps looking), or over USB. Keep this on in class.</p>
+    <p class='form-error device-status'></p>
+    <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- the board itself: name, login, look of the page -->
+  <div class='control-group' data-on='settings' data-collapse='Board'>
+    <h2>Board</h2>
+    <div class='settings-form'>
+    <label>Name <input type='text' id='deviceName' maxlength='24' spellcheck='false' autocomplete='off'></label>
+    <p class='settings-note' id='deviceHost'>Also the network name of the board: name.local</p>
+    <label>Boot font <select id='deviceBootFont'>
+      <option value='default'>default 5x7</option>
+      <option value='tomthumb'>tom thumb 3x5</option>
+      <option value='silkscreen'>silkscreen</option>
+      <option value='bitcount'>bitcount</option>
+      <option value='fixed6x13'>fixed 6x13</option>
+      <option value='fixed6x13b'>fixed 6x13 bold</option>
+      <option value='pressstart'>arcade 8x8</option>
+    </select></label>
+    <p class='settings-note'>The board's name on the panels while it starts. Too wide for the panel: two lines (matrix / 3479). A choice shows it on the panels for 3 s.</p>
+    <label class='settings-check'>Web page login
+      <input type='checkbox' id='deviceWebLogin'>
+    </label>
+    <p class='settings-note' id='deviceWebLoginNote'>On: on the board's own WiFi the page asks for the board id as user and matrix + id (matrix3479) as password (the same as its own WiFi).</p>
+    <label>User <input type='text' id='deviceUser' maxlength='24' spellcheck='false' autocapitalize='off' autocomplete='off'></label>
+    <label>Password <input type='password' id='devicePassword' maxlength='40' autocomplete='new-password' placeholder='keep'></label>
+    <p class='settings-note'>Shown: the login the page asks for. Board id and matrix + id are the default (used only when Web page login is on). Another user and password: asked on the board's own WiFi only (never on a known WiFi), by the page and the API, and for updates over WiFi. Empty user: the default again.</p>
+    <p class='form-error device-status'></p>
+    <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
+    <hr>
+    <div class='slider-container'><span class='slider-label'>Brightness</span>
+      <input type='range' id='uiBrightness' min='50' max='150' value='100' oninput="setThemeLook('uiBrightness', this.value)" title='Brightness of the theme colors'>
+      <span class='slider-value' id='uiBrightnessValue'>100%</span></div>
+    <div class='slider-container'><span class='slider-label'>Contrast</span>
+      <input type='range' id='uiContrast' min='50' max='150' value='100' oninput="setThemeLook('uiContrast', this.value)" title='Contrast of the theme colors'>
+      <span class='slider-value' id='uiContrastValue'>100%</span></div>
+    <div class='slider-container'><span class='slider-label'>Saturation</span>
+      <input type='range' id='uiSaturation' min='0' max='200' value='100' oninput="setThemeLook('uiSaturation', this.value)" title='Saturation of the theme colors (0 = gray)'>
+      <span class='slider-value' id='uiSaturationValue'>100%</span></div>
+    <button type='button' onclick='resetThemeLook()' class='btn-io btn-sm'>Reset look</button>
+    <p class='settings-note'>Brightness, contrast, saturation: saved on the board 5 s after the last change, for every browser.</p>
+    </div>
+  </div>
 
   <!-- Schedule: on/off periods, built by app.js (see schedule.ino) -->
-  <div class='control-group' id='scheduleGroup' data-collapse='Schedule'>
+  <div class='control-group' data-on='settings' id='scheduleGroup' data-collapse='Schedule'>
     <h2><label class='section-enable' title='Enable the schedule'><input type='checkbox' id='scheduleEnabled' onchange='sendSchedule({ enabled: this.checked ? 1 : 0 })'></label>Schedule</h2>
     <div class='schedule-windows' id='scheduleWindows'></div>
     <button type='button' class='btn-io btn-sm schedule-add' id='scheduleAdd' onclick='addSchedulePeriod()'>+ Add period</button>
@@ -259,11 +326,12 @@ browser by itself; Save keeps it on the board for every browser.</pre>
 
   <!-- the modules above are moved into these columns by app.js (layoutModules):
        drag a module by its heading to another place or column -->
-  <div class='module-columns' id='moduleColumns'></div>
+  <div class='module-columns' id='moduleColumns' data-on='main'></div>
+  <div class='module-columns' id='settingsColumns' data-on='settings'></div>
 
   </div>
 
-  <div class='page-actions'>
+  <div class='page-actions' data-on='settings'>
     <button type='button' class='btn-io' onclick='saveSettingsFromButton()' title='Save the device settings on the board now (it also does that by itself after 30 seconds)'>Save settings</button>
     <button type='button' class='btn-io' onclick='rebootFromButton()' title='Restart the board; unsaved settings are saved first'>Reboot</button>
   </div>
@@ -297,48 +365,12 @@ browser by itself; Save keeps it on the board for every browser.</pre>
       </select>
     </label>
     <p class='settings-note'>Theme: only in this browser.</p>
-    <div class='slider-container'><span class='slider-label'>Brightness</span>
-      <input type='range' id='uiBrightness' min='50' max='150' value='100' oninput="setThemeLook('uiBrightness', this.value)" title='Brightness of the theme colors'>
-      <span class='slider-value' id='uiBrightnessValue'>100%</span></div>
-    <div class='slider-container'><span class='slider-label'>Contrast</span>
-      <input type='range' id='uiContrast' min='50' max='150' value='100' oninput="setThemeLook('uiContrast', this.value)" title='Contrast of the theme colors'>
-      <span class='slider-value' id='uiContrastValue'>100%</span></div>
-    <div class='slider-container'><span class='slider-label'>Saturation</span>
-      <input type='range' id='uiSaturation' min='0' max='200' value='100' oninput="setThemeLook('uiSaturation', this.value)" title='Saturation of the theme colors (0 = gray)'>
-      <span class='slider-value' id='uiSaturationValue'>100%</span></div>
-    <button type='button' onclick='resetThemeLook()' class='btn-io btn-sm'>Reset look</button>
-    <p class='settings-note'>Brightness, contrast, saturation: saved on the board 5 s after the last change, for every browser.</p>
     <button type='button' onclick='resetModuleLayout()' class='btn-io btn-block'>Reset module order</button>
     <p class='settings-note'>Drag a module by its heading to move it. The order is kept in this browser, one for each column count.</p>
     <hr>
-    <label>Name <input type='text' id='deviceName' maxlength='24' spellcheck='false' autocomplete='off'></label>
-    <p class='settings-note' id='deviceHost'>Also the network name of the board: name.local</p>
-    <label>Boot font <select id='deviceBootFont'>
-      <option value='default'>default 5x7</option>
-      <option value='tomthumb'>tom thumb 3x5</option>
-      <option value='silkscreen'>silkscreen</option>
-      <option value='bitcount'>bitcount</option>
-      <option value='fixed6x13'>fixed 6x13</option>
-      <option value='fixed6x13b'>fixed 6x13 bold</option>
-      <option value='pressstart'>arcade 8x8</option>
-    </select></label>
-    <p class='settings-note'>The board's name on the panels while it starts. Too wide for the panel: two lines (matrix / 3479). A choice shows it on the panels for 3 s.</p>
-    <label>WiFi network <input type='text' id='deviceWifiSsid' maxlength='32' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='name of your WiFi'></label>
-    <label>WiFi password <input type='password' id='deviceWifiPassword' maxlength='63' autocomplete='new-password'></label>
-    <p class='settings-note'>The WiFi the board joins (your home or school network). Then the page needs no login. Empty name: none. The password stays on the board and is never shown again. Without a reachable WiFi the board opens its own one.</p>
-    <label class='settings-check'>Own WiFi when no known network is found
-      <input type='checkbox' id='deviceHotspot'>
-    </label>
-    <p class='settings-note'>Off: when the known WiFi is gone, the board has no network of its own and can only be reached once that WiFi is back (it keeps looking), or over USB. Keep this on in class.</p>
-    <label class='settings-check'>Web page login
-      <input type='checkbox' id='deviceWebLogin'>
-    </label>
-    <p class='settings-note' id='deviceWebLoginNote'>On: on the board's own WiFi the page asks for the board id as user and matrix + id (matrix3479) as password (the same as its own WiFi).</p>
-    <label>User <input type='text' id='deviceUser' maxlength='24' spellcheck='false' autocapitalize='off' autocomplete='off'></label>
-    <label>Password <input type='password' id='devicePassword' maxlength='40' autocomplete='new-password' placeholder='keep'></label>
-    <p class='settings-note'>Shown: the login the page asks for. Board id and matrix + id are the default (used only when Web page login is on). Another user and password: asked on the board's own WiFi only (never on a known WiFi), by the page and the API, and for updates over WiFi. Empty user: the default again.</p>
-    <p class='form-error' id='settingsError'></p>
-    <button type='button' onclick='saveDeviceSettingsFromForm()' class='btn-accent btn-block'>Save and restart the board</button>
+    <!-- the WiFi fields: app.js moves them here while the dialog is open -->
+    <div id='modalWifi'></div>
+    <p class='settings-note'><a href='/settings'>All settings of the board</a></p>
     <p class='settings-note'><a href='/licenses' target='_blank' rel='noopener'>Licenses</a>: bright-byte (AGPL-3.0) and the libraries and fonts in it. <a href='https://github.com/angewandte-codinglab/bright-byte' target='_blank' rel='noopener'>Source code</a></p>
   </div>
 </div>
@@ -1195,6 +1227,11 @@ button.schedule-add:disabled { opacity: 0.4; cursor: not-allowed; }
 .form-error:empty { display: none; }
 .file-dirty { color: var(--warn); }
 
+/* ---- / = the pixel editor, /settings = the settings (data-page on <html>) ---- */
+html:not([data-page='settings']) [data-on='settings'], html[data-page='settings'] [data-on='main'] { display: none !important; }
+.settings-back { text-align: center; margin: 12px 0; }
+.settings-back a { margin-left: 12px; color: var(--accent); }
+
 /* The "brightbyte" header, as on the browser flasher. Font: Doto, Latin subset,
    SIL OFL 1.1 (flasher/fonts/OFL-Doto.txt), in the page so that the board
    serves it without internet. */
@@ -1551,7 +1588,28 @@ translatePage(document.body);
    target 'panel'    = panel settings (saved once for the device)
 ------------------------------------------------------------------- */
 
+const SETTINGS_PAGE = document.documentElement.dataset.page === 'settings';
+const VARY_ON = values => Number(values.varyColors) === 1;
+
 const SECTIONS = [
+  // in the Display module of the apps view
+  { title: 'Display', place: 'display', items: [
+    { key: 'panelBrightness', target: 'panel', label: 'Main brightness', type: 'range', min: 0, max: 100, unit: '%',
+      title: 'Hardware dimming: the LEDs are lit for a shorter time, every color step stays, no dither. Tip for a visible dither: main brightness 100 and a low depth.' },
+    { key: 'bitDepth', target: 'panel', label: 'Bit depth (reboot)', type: 'range', min: 1, max: 6,
+      title: 'Lower = fewer WiFi artifacts, fewer brightness steps (the dither fills in between)' },
+    { key: 'blackFloor', target: 'panel', label: 'Black floor', type: 'checkbox',
+      title: 'On: a color above 0 is never black, at least the dimmest LED step (solid, no dither below it). Keeps dark colors visible with a gamma curve, mostly useful with Dithering off.' },
+    { key: 'varyColors', target: 'panel', label: 'vary colors', type: 'checkbox',
+      title: 'Hue, saturation and brightness stray a little from pixel to pixel. Only on the panels: the saved drawing keeps its colors. For the whole device.' },
+    { key: 'varyHue', target: 'panel', label: 'Vary hue', type: 'range', min: 0, max: 180, showWhen: VARY_ON, format: v => '\u00b1' + v + '\u00b0',
+      title: 'How far the hue of a pixel may move.' },
+    { key: 'varySaturation', target: 'panel', label: 'Vary saturation', type: 'range', min: 0, max: 100, showWhen: VARY_ON, format: v => '\u00b1' + v + '%',
+      title: 'Share of the color\'s own saturation. White and grays stay gray.' },
+    { key: 'varyBrightness', target: 'panel', label: 'Vary brightness', type: 'range', min: 0, max: 100, showWhen: VARY_ON, format: v => '\u00b1' + v + '%',
+      title: 'Share of the color\'s own brightness. Black stays black.' },
+    { type: 'note', className: 'reboot-needed' },
+  ]},
   // same order and names as the Dithering section of Noise Fields
   { title: 'Dithering', enable: { key: 'ditherEnabled', target: 'panel',
       title: 'Enable dithering. Off: plain color, every channel truncated to the panel step below, no dither at all (and no grayscale).' },
@@ -1579,8 +1637,6 @@ const SECTIONS = [
     { type: 'note', className: 'panel-save-note' },
   ]},
   { title: 'Image', items: [
-    { key: 'panelBrightness', target: 'panel', label: 'Main brightness', type: 'range', min: 0, max: 100, unit: '%',
-      title: 'Hardware dimming: the LEDs are lit for a shorter time, every color step stays, no dither. Tip for a visible dither: main brightness 100 and a low depth.' },
     { key: 'skipPixels', target: 'panel', label: 'Skip pixels', type: 'range', min: 1, max: 16,
       format: v => v === 1 ? tr('off') : tr('every {0}{1} drawn', v, v === 2 ? 'nd' : v === 3 ? 'rd' : 'th'),
       title: 'Only every n-th LED is drawn, the others stay black, spread evenly over the panels (2 = a checkerboard, half the LEDs; 4 = one LED in four). 1 = off, every LED drawn. Saves power. For the whole device.' },
@@ -1596,8 +1652,6 @@ const SECTIONS = [
     { key: 'gamma10', target: 'panel', label: 'Gamma value', type: 'range', min: 10, max: 40,
       format: v => (v / 10).toFixed(1), showWhen: values => Number(values.gammaMode) === 2,
       title: 'Exponent of the power curve: 1.0 = linear, 2.2 = like a screen, higher = darker mid tones.' },
-    { key: 'blackFloor', target: 'panel', label: 'Black floor', type: 'checkbox',
-      title: 'On: a color above 0 is never black, at least the dimmest LED step (solid, no dither below it). Keeps dark colors visible with a gamma curve, mostly useful with Dithering off.' },
     { type: 'button', label: 'Save settings', action: () => savePanelSettings() },
     { type: 'note', className: 'panel-save-note' },
   ]},
@@ -1630,8 +1684,6 @@ const SECTIONS = [
     { key: 'panelLayout', target: 'panel', label: 'Panel layout (reboot)', type: 'select',
       options: [[-2, 'Serpentine'], [2, 'Progressive']],
       title: 'How the cable runs through the panels: Serpentine = every second panel is upside down (short cables), Progressive = all panels the same way up. Applies after a reboot.' },
-    { key: 'bitDepth', target: 'panel', label: 'Bit depth (reboot)', type: 'range', min: 1, max: 6,
-      title: 'Lower = fewer WiFi artifacts, fewer brightness steps (the dither fills in between)' },
     { key: 'doubleBuffer', target: 'panel', label: 'Double buffer (reboot)', type: 'checkbox',
       title: 'On: every picture is drawn in the background and swapped in whole, no tearing. Off: drawn straight onto the panel (flicker and tearing possible), but half the RAM, which allows more panels or a higher bit depth.' },
     { key: 'showLastContent', target: 'panel', label: 'Show last content on startup', type: 'checkbox',
@@ -1773,16 +1825,18 @@ function setPanelSaveNote(text) {
 }
 
 function showRebootNote() {
-  const note = document.getElementById('rebootNote');
-  note.innerHTML = tr('Reboot needed to apply panel count / layout / bit depth.') + ' ' +
-    '<button type="button" class="btn-sm" onclick="rebootDevice()">' + tr('Reboot now (saves settings)') + '</button>';
+  // Panel settings (settings page) and Display (bit depth, apps view)
+  for (const note of document.querySelectorAll('#rebootNote, .reboot-needed')) {
+    note.innerHTML = tr('Reboot needed to apply panel count / layout / bit depth.') + ' ' +
+      '<button type="button" class="btn-sm" onclick="rebootDevice()">' + tr('Reboot now (saves settings)') + '</button>';
+  }
 }
 
 const REBOOTING_TEXT = tr('Rebooting... reload this page in a few seconds.');
 
 async function rebootDevice() {
   await post('/reboot');
-  document.getElementById('rebootNote').textContent = REBOOTING_TEXT;
+  for (const note of document.querySelectorAll('#rebootNote, .reboot-needed')) note.textContent = REBOOTING_TEXT;
 }
 
 // the Save settings button at the end of the page: edits not sent yet first, then the
@@ -1816,6 +1870,11 @@ function element(tag, className, html) {
 
 function buildControls() {
   for (const section of SECTIONS) {
+    if (section.place === 'display') {   // its module is in index.html, only the rows are built
+      const module = document.querySelector(".control-group[data-collapse='Display']");
+      for (const def of section.items) module.appendChild(buildControl(def));
+      continue;
+    }
     const container = document.getElementById(section.place === 'setup' ? 'setupControls' : 'controls');
     const group = element('div', 'control-group');
     group.dataset.collapse = section.title;   // the English name: the key of the collapsed state and the module order
@@ -2099,6 +2158,7 @@ async function loadDeviceInfo() {
   showThemeLook();
   applyThemeLook();
   showDeviceName();
+  fillDeviceForm();
 }
 
 function showDeviceName() {
@@ -2114,6 +2174,18 @@ function defaultLoginPassword() { return 'matrix' + (deviceInfo.boardId || ''); 
 
 function openSettings() {
   document.getElementById('themeSelect').value = themePref;
+  if (!SETTINGS_PAGE) {
+    fillDeviceForm();
+    document.getElementById('modalWifi').appendChild(document.getElementById('wifiFields'));
+  }
+  openModal('settingsModal');
+}
+
+function deviceStatus(text) {
+  for (const status of document.querySelectorAll('.device-status')) status.textContent = text;
+}
+
+function fillDeviceForm() {
   document.getElementById('deviceName').value = deviceInfo.name;
   document.getElementById('deviceHotspot').checked = !!deviceInfo.hotspotEnabled;
   document.getElementById('deviceWifiSsid').value = deviceInfo.wifiSsid || '';
@@ -2133,9 +2205,8 @@ function openSettings() {
   password.type = ownLogin ? 'password' : 'text';
   password.value = ownLogin ? '' : defaultLoginPassword();
   password.placeholder = ownLogin ? tr('unchanged') : '';
-  document.getElementById('settingsError').textContent = '';
+  deviceStatus('');
   updateDeviceHost();
-  openModal('settingsModal');
 }
 
 function updateDeviceHost() {
@@ -2144,7 +2215,6 @@ function updateDeviceHost() {
 }
 
 async function saveDeviceSettingsFromForm() {
-  const error = document.getElementById('settingsError');
   const name = document.getElementById('deviceName').value.trim();
   let user = document.getElementById('deviceUser').value.trim();
   let password = document.getElementById('devicePassword').value;
@@ -2152,12 +2222,12 @@ async function saveDeviceSettingsFromForm() {
   if (!deviceInfo.hasPassword && (user === '' || (user === deviceInfo.boardId && (password === defaultLoginPassword() || password === '')))) {
     user = ''; password = '';
   }
-  if (!name) { error.textContent = tr('The name can not be empty.'); return; }
-  if (user && !password && !deviceInfo.hasPassword) { error.textContent = tr('Enter a password for the user.'); return; }
+  if (!name) { deviceStatus(tr('The name can not be empty.')); return; }
+  if (user && !password && !deviceInfo.hasPassword) { deviceStatus(tr('Enter a password for the user.')); return; }
   const wifiSsid = document.getElementById('deviceWifiSsid').value.trim();
   const wifiPassword = document.getElementById('deviceWifiPassword').value;
-  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { error.textContent = tr('The WiFi password needs 8 to 63 characters.'); return; }
-  if (password && password.length < 4) { error.textContent = tr('The password needs at least 4 characters.'); return; }
+  if (wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)) { deviceStatus(tr('The WiFi password needs 8 to 63 characters.')); return; }
+  if (password && password.length < 4) { deviceStatus(tr('The password needs at least 4 characters.')); return; }
   const body = { name, hotspotEnabled: document.getElementById('deviceHotspot').checked ? 1 : 0,
     webLogin: document.getElementById('deviceWebLogin').checked ? 1 : 0,
     bootFont: document.getElementById('deviceBootFont').value, user };
@@ -2170,15 +2240,15 @@ async function saveDeviceSettingsFromForm() {
   if (restartNeeded && !confirm(tr('Save and restart the board now? Saved drawings stay as they are.'))) return;
   await flushChanges();
   let reply;
-  try { reply = await post('/device/save', body); } catch (e) { error.textContent = tr('The board did not answer.'); return; }
-  if (!reply.ok) { error.textContent = reply.error ? tr(reply.error) : tr('Not saved.'); return; }
-  if (reply.restarting === false) { error.textContent = tr('Saved.'); deviceInfo.bootFont = body.bootFont; return; }
+  try { reply = await post('/device/save', body); } catch (e) { deviceStatus(tr('The board did not answer.')); return; }
+  if (!reply.ok) { deviceStatus(reply.error ? tr(reply.error) : tr('Not saved.')); return; }
+  if (reply.restarting === false) { deviceStatus(tr('Saved.')); deviceInfo.bootFont = body.bootFont; return; }
   const target = 'http://' + reply.hostname + '.local/';
-  document.querySelector('#settingsModal .settings-form').innerHTML =
-    '<h3>' + tr('Restarting...') + '</h3><p>' + (reply.hostname !== deviceInfo.hostname
+  const message = '<b>' + tr('Restarting...') + '</b> ' + (reply.hostname !== deviceInfo.hostname
       ? tr('The board is back in a few seconds at {0}', '<a href="' + target + '">' + target + '</a>')
       : tr('The board is back in a few seconds, reload this page')) +
-    (user ? ' ' + tr('(log in with the new password)') : '') + '.</p>';
+    (user ? ' ' + tr('(log in with the new password)') : '') + '.';
+  for (const status of document.querySelectorAll('.device-status')) status.innerHTML = message;
   if (reply.hostname !== deviceInfo.hostname) setTimeout(() => { location.href = target; }, 9000);
 }
 
@@ -2445,7 +2515,8 @@ function downloadJson(filename, data) {
 // count: { "2": [["Colors", "Image"], ["Presets", ...]], ... }. A module
 // missing from a saved order (new in a firmware update) goes to the shortest
 // column, names that no longer exist are skipped.
-const LAYOUT_STORAGE_KEY = 'brightByteModuleLayout';
+// the settings view keeps its own order
+const LAYOUT_STORAGE_KEY = 'brightByteModuleLayout' + (SETTINGS_PAGE ? 'Settings' : '');
 const COLUMN_MIN_WIDTH = 340, COLUMN_GAP = 15;
 let moduleList = [];      // in the default (page) order
 let columnCount = 0;
@@ -2455,13 +2526,16 @@ function moduleName(group) { return group.dataset.collapse; }
 // Every board's page starts with this order (the layout of bright1814 on
 // 2026-11-18, 4 columns; fewer or more columns keep its order). A browser
 // with its own saved order keeps that; Reset module order comes back here.
-const DEFAULT_MODULE_LAYOUT = { 4: [['Playback'], ['Image'], ['Dithering'], ['Panel settings', 'Schedule', 'Motion sensor']], last: 4 };
+const DEFAULT_MODULE_LAYOUTS = {
+  main: { 4: [['Playback'], ['Display'], [], []], last: 4 },
+  settings: { 4: [['WiFi', 'Board'], ['Image'], ['Dithering'], ['Panel settings', 'Schedule', 'Motion sensor']], last: 4 },
+};
 
 // modules renamed since: an order saved under the old name keeps its place
 const RENAMED_MODULES = { Brightness: 'Image' };
 
 function loadLayouts() {
-  const fallback = () => JSON.parse(JSON.stringify(DEFAULT_MODULE_LAYOUT));
+  const fallback = () => JSON.parse(JSON.stringify(DEFAULT_MODULE_LAYOUTS[SETTINGS_PAGE ? 'settings' : 'main']));
   let layouts;
   try { layouts = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY)); } catch (e) { layouts = null; }
   if (!layouts || typeof layouts !== 'object') return fallback();
@@ -2478,10 +2552,10 @@ function saveLayouts(layouts) {
   try { localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layouts)); } catch (e) { /* private window */ }
 }
 
-function columnDivs() { return [...document.querySelectorAll('#moduleColumns > .module-column')]; }
+function columnDivs() { return [...document.querySelectorAll('.module-columns > .module-column')]; }
 
 function fittingColumnCount() {
-  const width = document.getElementById('moduleColumns').clientWidth;
+  const width = document.getElementById(SETTINGS_PAGE ? 'settingsColumns' : 'moduleColumns').clientWidth;
   return Math.max(1, Math.min(moduleList.length, Math.floor((width + COLUMN_GAP) / (COLUMN_MIN_WIDTH + COLUMN_GAP))));
 }
 
@@ -2514,7 +2588,7 @@ function layoutModules(force) {
   const count = fittingColumnCount();
   if (count === columnCount && !force) return;
   columnCount = count;
-  const holder = document.getElementById('moduleColumns');
+  const holder = document.getElementById(SETTINGS_PAGE ? 'settingsColumns' : 'moduleColumns');
   holder.textContent = '';
   const columns = [];
   for (let i = 0; i < count; i++) columns.push(holder.appendChild(element('div', 'module-column')));
@@ -2645,7 +2719,8 @@ window.addEventListener('touchmove', e => { if (moduleDrag && moduleDrag.active)
 window.addEventListener('resize', () => { if (!moduleDrag) layoutModules(false); });
 
 function initModuleLayout() {
-  moduleList = [...document.querySelectorAll('.panels .control-group:not(.wide-group)')];
+  moduleList = [...document.querySelectorAll('.panels .control-group:not(.wide-group)')]
+    .filter(g => !g.closest(SETTINGS_PAGE ? "[data-on='main']" : "[data-on='settings']"));
   for (const g of moduleList) {
     if (!g.dataset.collapse) g.dataset.collapse = g.querySelector(':scope > h2').textContent.trim();
     initModuleDrag(g);
@@ -2661,6 +2736,7 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id).style.display = 'none';
+  if (id === 'settingsModal') document.getElementById('moduleWifi').appendChild(document.getElementById('wifiFields'));
 }
 
 // a click on the dimmed area around the settings closes them
@@ -2698,7 +2774,7 @@ function showMotion(motion) {
 let motionPolling = false;
 setInterval(async () => {
   const readout = document.getElementById('motionReadout');
-  if (!readout || motionPolling || document.hidden) return;
+  if (!SETTINGS_PAGE || !readout || motionPolling || document.hidden) return;
   const group = readout.closest('.control-group');
   if (group && group.classList.contains('collapsed')) return;
   motionPolling = true;
@@ -5741,15 +5817,16 @@ const PixelEditor = (() => {
   const STREAM_MS = 33;
   const STREAM_MAX_OPEN = 2;
   const STREAM_GIVE_UP_MS = 3000;   // no answer this long: back to POST
-  let streamInfo = null;            // { port, token } from /state; null: no stream on this board
+  let streamInfo = null;            // { port, token } from /state; null: no stream on this board; token '': not started yet
   let stream = null, streamOpen = false, streamUnanswered = 0, streamWaitingSince = 0;
-  let streamRetryTimer = null, streamRetryMs = 2000;
+  let streamRetryTimer = null, streamRetryMs = 2000, streamStarting = false;
   let sentRgb = null;               // the picture on the panels as streamed; null: unknown, send all
 
   function wantStream() { return appShown === 'pixels' && !document.hidden && !!streamInfo; }
 
   function openStream() {
     if (stream || streamRetryTimer || !wantStream()) return;
+    if (!streamInfo.token) { startStream(); return; }
     const host = location.hostname.includes(':') ? '[' + location.hostname + ']' : location.hostname;
     let ws;
     try {
@@ -5777,6 +5854,19 @@ const PixelEditor = (() => {
       if (dirtyRect) queuePanelSend();
     };
     ws.onclose = () => { if (stream === ws) streamLost(); };   // also after onerror
+  }
+
+  // the board starts its stream only when Pixels is opened (it takes memory); until then POST /image
+  async function startStream() {
+    if (streamStarting) return;
+    streamStarting = true;
+    let live = null;
+    try { live = (await post('/image/stream')).stream; } catch (e) { /* tried again later */ }
+    streamStarting = false;
+    if (live && live.token) {
+      streamInfo = { port: live.port, token: String(live.token) };
+      openStream();
+    } else retryStreamLater();
   }
 
   function retryStreamLater() {

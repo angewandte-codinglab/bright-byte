@@ -16,8 +16,11 @@
    panels nothing extra. When the socket closes the page goes back to POST.
 
    Login: the browser does not send the login of port 80 to port 81, so with a
-   login the page brings the random token of this boot (/state, which needs the
+   login the page brings the random token made at its start (/state, which needs the
    login) in the address: ws://<board>:81/stream?t=<token>.
+
+   The server starts when the page first opens Pixels (POST /image/stream), not
+   at boot. It then stays on.
 
    Memory: one frame buffer the size of the picture (PSRAM), the server's task
    (6 KB stack) and 2 sockets; a dead third connection (a phone asleep, a closed
@@ -130,7 +133,6 @@ void startPixelStream() {
 uint32_t pixelStreamStackLeft() { return stackLeft == 0xFFFFFFFF ? 0 : stackLeft; }
 
 void pixelStreamToJson(JsonObject out) {
-  if (!streamServer) return;   // the page then only uses POST /image
   out["port"] = STREAM_PORT;
-  out["token"] = streamToken;
+  if (streamServer) out["token"] = streamToken;   // none: not started yet, the page asks for it (POST /image/stream)
 }

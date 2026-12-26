@@ -3032,15 +3032,16 @@ const PixelEditor = (() => {
   const STREAM_MS = 33;
   const STREAM_MAX_OPEN = 2;
   const STREAM_GIVE_UP_MS = 3000;   // no answer this long: back to POST
-  let streamInfo = null;            // { port, token } from /state; null: no stream on this board
+  let streamInfo = null;            // { port, token } from /state; null: no stream on this board; token '': not started yet
   let stream = null, streamOpen = false, streamUnanswered = 0, streamWaitingSince = 0;
-  let streamRetryTimer = null, streamRetryMs = 2000;
+  let streamRetryTimer = null, streamRetryMs = 2000, streamStarting = false;
   let sentRgb = null;               // the picture on the panels as streamed; null: unknown, send all
 
   function wantStream() { return appShown === 'pixels' && !document.hidden && !!streamInfo; }
 
   function openStream() {
     if (stream || streamRetryTimer || !wantStream()) return;
+    if (!streamInfo.token) { startStream(); return; }
     const host = location.hostname.includes(':') ? '[' + location.hostname + ']' : location.hostname;
     let ws;
     try {
@@ -3068,6 +3069,19 @@ const PixelEditor = (() => {
       if (dirtyRect) queuePanelSend();
     };
     ws.onclose = () => { if (stream === ws) streamLost(); };   // also after onerror
+  }
+
+  // the board starts its stream only when Pixels is opened (it takes memory); until then POST /image
+  async function startStream() {
+    if (streamStarting) return;
+    streamStarting = true;
+    let live = null;
+    try { live = (await post('/image/stream')).stream; } catch (e) { /* tried again later */ }
+    streamStarting = false;
+    if (live && live.token) {
+      streamInfo = { port: live.port, token: String(live.token) };
+      openStream();
+    } else retryStreamLater();
   }
 
   function retryStreamLater() {
